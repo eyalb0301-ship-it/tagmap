@@ -43,7 +43,7 @@ function Setup({ opts, set, onStart }: { opts: DemoOptions; set: (o: DemoOptions
           label={t('demoRole')} value={opts.role} onChange={(role) => patch({ role })}
           options={[{ value: 'hider', label: t('hider'), tone: 'hider' }, { value: 'seeker', label: t('seeker'), tone: 'seeker' }, { value: 'spectator', label: t('spectate') }]}
         />
-        <p className="px-4 text-[0.875rem] text-secondary">{t(opts.role === 'hider' ? 'roleHiderHint' : opts.role === 'seeker' ? 'roleSeekerHint' : 'roleSpectateHint')}</p>
+        <p className="px-4 text-[0.9375rem] text-secondary">{t(opts.role === 'hider' ? 'roleHiderHint' : opts.role === 'seeker' ? 'roleSeekerHint' : 'roleSpectateHint')}</p>
       </section>
       <Group>
         <RowSlider title={t('hiders')} value={opts.hiders} min={1} max={8} step={1} format={String} onChange={(hiders) => patch({ hiders })} />
@@ -76,7 +76,7 @@ function Setup({ opts, set, onStart }: { opts: DemoOptions; set: (o: DemoOptions
           }}
         />
       </section>
-      <p className="px-4 text-[0.875rem] text-secondary">{t(mouse ? 'controlsDesktop' : 'controlsTouch')}</p>
+      <p className="px-4 text-[0.9375rem] text-secondary">{t(mouse ? 'controlsDesktop' : 'controlsTouch')}</p>
       <div className="sticky bottom-0 z-10 -mx-4 mt-auto grid bg-linear-to-t from-canvas from-60% to-transparent px-4 pt-6 pb-safe">
         <Button look="primary" size="lg" disabled={locating} onClick={() => { set({ ...opts, nickname: nickname || t('you') }); onStart(); }}>{t('startDemo')}</Button>
       </div>

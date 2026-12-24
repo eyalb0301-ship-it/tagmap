@@ -42,7 +42,7 @@ export function Summary({ src }: { src: GameSource }) {
         <dl className="grid grid-cols-4 gap-2 text-center">
           {([['distance', formatDistance(t, mine.distanceM)], ['catches', mine.catches], ['missionsDone', mine.missions], ['powerupsUsed', mine.powerupsUsed]] as const).map(([k, val]) => (
             <div key={k} className="card flex flex-col-reverse justify-end px-1 py-3.5">
-              <dt className="text-[0.75rem] text-secondary">{t(k)}</dt>
+              <dt className="text-[0.8125rem] text-secondary">{t(k)}</dt>
               <dd className="num text-[1.1875rem] font-bold">{val}</dd>
             </div>
           ))}
@@ -62,9 +62,9 @@ export function Summary({ src }: { src: GameSource }) {
         {[...rows].sort((a, b) => b.catches - a.catches || Number(a.isCaught) - Number(b.isCaught)).map((r) => (
           <Row
             key={r.id}
-            title={<>{r.nickname || t('you')} <span className={`text-[0.8125rem] font-semibold ${r.initialRole === 'hider' ? 'text-hider' : 'text-[#ff8076]'}`}>{t(r.initialRole)}</span></>}
+            title={<>{r.nickname || t('you')} <span className={`text-[0.875rem] font-semibold ${r.initialRole === 'hider' ? 'text-hider' : 'text-[#ff8076]'}`}>{t(r.initialRole)}</span></>}
             hint={[formatDistance(t, r.distanceM), `${t('catches')} ${r.catches}`, `${t('missionsDone')} ${r.missions}`, `${t('powerupsUsed')} ${r.powerupsUsed}`].join(' · ')}
-            end={r.initialRole === 'hider' ? <span className="text-end text-[0.75rem] text-secondary">{t('survivedFor')}<span dir="ltr" className="num block text-[0.9375rem] font-semibold text-primary">{clock((r.caughtAt ?? v.endedAt ?? start) - start)}</span></span> : undefined}
+            end={r.initialRole === 'hider' ? <span className="text-end text-[0.8125rem] text-secondary">{t('survivedFor')}<span dir="ltr" className="num block text-[0.9375rem] font-semibold text-primary">{clock((r.caughtAt ?? v.endedAt ?? start) - start)}</span></span> : undefined}
           />
         ))}
       </Group>

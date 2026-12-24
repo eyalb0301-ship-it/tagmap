@@ -1,7 +1,7 @@
-import type { Metadata } from 'next';
 import { SettingsScreen } from '@/components/settings/SettingsScreen';
+import { pageMeta } from '@/lib/pages';
 
-export const metadata: Metadata = { title: 'Settings' };
+export const metadata = pageMeta('/settings');
 export default function Page() {
   return <SettingsScreen />;
 }

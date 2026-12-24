@@ -19,7 +19,7 @@ export function PlayersButton({ n, onOpen }: { n: number; onOpen: () => void }) 
 }
 
 const Badge = ({ className, children }: { className: string; children: React.ReactNode }) => (
-  <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[0.8125rem] leading-none font-bold whitespace-nowrap ${className}`}>{children}</span>
+  <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[0.875rem] leading-none font-bold whitespace-nowrap ${className}`}>{children}</span>
 );
 
 /** Names, sides and states only. Where anyone is never comes into it, and the server does not send it to hiders in the first place. */
@@ -50,7 +50,7 @@ function List({ v, onKick }: { v: PlayerView; onKick?: (id: string, name: string
       <dl className="grid grid-cols-3 gap-2 text-center">
         {totals.map(([label, n, color]) => (
           <div key={label} className="flex flex-col-reverse justify-end rounded-2xl bg-control px-1 py-3">
-            <dt className="text-[0.8125rem] text-secondary">{label}</dt>
+            <dt className="text-[0.875rem] text-secondary">{label}</dt>
             <dd className={`num text-[1.375rem] leading-tight font-bold ${color}`}>{n}</dd>
           </div>
         ))}
@@ -64,9 +64,9 @@ function List({ v, onKick }: { v: PlayerView; onKick?: (id: string, name: string
                 <span className="flex items-center gap-1.5 font-medium">
                   {p.isHost && <Crown size={16} className="shrink-0 text-mission" role="img" aria-label={t('host')} />}
                   <bdi className="truncate">{p.nickname || t('you')}</bdi>
-                  {mine && p.nickname && <span className="shrink-0 text-[0.875rem] font-normal text-secondary">{t('youMark')}</span>}
+                  {mine && p.nickname && <span className="shrink-0 text-[0.9375rem] font-normal text-secondary">{t('youMark')}</span>}
                 </span>
-                {p.away && <span className="block text-[0.8125rem] text-secondary">{t('offline')}</span>}
+                {p.away && <span className="block text-[0.875rem] text-secondary">{t('offline')}</span>}
               </span>
               {/* Only your own: that someone else is frozen would tell that a seeker is near them. */}
               {mine && v.me?.freeze?.phase === 'frozen' && <Badge className="bg-[#bfefff] text-ink"><Snowflake size={13} aria-hidden />{t('stateFrozen')}</Badge>}

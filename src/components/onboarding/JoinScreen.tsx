@@ -1,6 +1,6 @@
 'use client';
 
-import { ScanLine } from 'lucide-react';
+import { Keyboard, ScanLine } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { PlayerView } from '@/engine';
@@ -26,6 +26,15 @@ export function JoinScreen() {
   const [code, setCode] = useState(clean(useSearchParams().get('code') ?? ''));
   const [go, setGo] = useState(code.length === 6);
   const [scan, setScan] = useState(false);
+  const [bad, setBad] = useState(false);
+  const enter = (c: string) => {
+    setBad(false);
+    setCode(c);
+    setGo(true);
+    // So a reload in the location step comes back to the same game.
+    history.replaceState(null, '', `/join?code=${c}`);
+  };
+  const input = useRef<HTMLInputElement>(null);
   if (go) {
     return (
       <Gate
@@ -36,7 +45,10 @@ export function JoinScreen() {
             useSession.getState().set({ lastLobby: v.id });
             router.replace(`/play/${v.id}`);
           } catch (e) {
-            if ((e as ApiFailure).code === 'bad_code') setGo(false);
+            if ((e as ApiFailure).code === 'bad_code') {
+              setBad(true);
+              setGo(false);
+            }
             throw e;
           }
         }}
@@ -45,19 +57,20 @@ export function JoinScreen() {
   }
   return (
     <Screen title={t('joinTitle')}>
-      <form className="flex flex-1 flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (code.length === 6) setGo(true); }}>
+      <form className="flex flex-1 flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (code.length === 6) enter(code); else { setBad(true); input.current?.focus(); } }}>
         <label htmlFor="code" className="px-1 font-medium">{t('codeLabel')}</label>
         <input
-          id="code" dir="ltr" autoFocus autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-describedby="code-help"
-          value={code} onChange={(e) => setCode(codeFrom(e.target.value) ?? clean(e.target.value))}
+          id="code" ref={input} dir="ltr" aria-invalid={bad} autoFocus autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-describedby="code-help"
+          value={code} onChange={(e) => { setBad(false); setCode(codeFrom(e.target.value) ?? clean(e.target.value)); }}
           className="num min-h-20 w-full rounded-[1.375rem] border border-hairline bg-control text-center text-[2.25rem] font-bold tracking-[0.22em] text-primary uppercase"
         />
-        <p id="code-help" className="px-1 text-[0.875rem] text-secondary">{t('codeHelp')}</p>
+        <p id="code-help" role={bad ? 'alert' : undefined} className={`px-1 text-[0.9375rem] ${bad ? 'font-medium text-[#ff8076]' : 'text-secondary'}`}>{t(!bad ? 'codeHelp' : code.length === 6 ? 'err_bad_code' : 'codeShort')}</p>
         <Button look="glass" onClick={() => setScan(true)} className="mt-2"><ScanLine size={20} aria-hidden />{t('scanQr')}</Button>
-        <Button type="submit" look="primary" size="lg" disabled={code.length !== 6} className="mt-auto">{t('join')}</Button>
+        <Button type="submit" look="primary" size="lg" className="mt-auto">{t('join')}</Button>
       </form>
       <Sheet open={scan} onClose={() => setScan(false)} title={t('scanQr')} note={t('scanHint')}>
-        <Scanner onCode={(c) => { buzz(60); setScan(false); setCode(c); setGo(true); }} />
+        <Scanner onCode={(c) => { buzz(60); setScan(false); enter(c); }} />
+        <Button className="mb-3 w-full" onClick={() => { setScan(false); setTimeout(() => input.current?.focus(), 350); }}><Keyboard size={19} aria-hidden />{t('typeCode')}</Button>
       </Sheet>
     </Screen>
   );

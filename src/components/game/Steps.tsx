@@ -30,10 +30,10 @@ function Mine({ m }: { m: number }) {
     <section aria-label={t('stepsMine')} className="card flex items-center gap-4 p-4">
       <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-hider-glow text-hider"><Footprints size={22} /></span>
       <div className="min-w-0 flex-1">
-        <p className="text-[0.8125rem] text-secondary">{t('stepsMine')}</p>
+        <p className="text-[0.875rem] text-secondary">{t('stepsMine')}</p>
         <p className="num text-[1.5rem] leading-tight font-bold">{t('stepsN', { n: count(stepsOf(m)) })}</p>
       </div>
-      <p className="num text-end text-[0.875rem] text-secondary">{formatDistance(t, m)}{m > 0 && <span className="block">{t('earthOf', { p: earthPercent(m) })}</span>}</p>
+      <p className="num text-end text-[0.9375rem] text-secondary">{formatDistance(t, m)}{m > 0 && <span className="block">{t('earthOf', { p: earthPercent(m) })}</span>}</p>
     </section>
   );
 }

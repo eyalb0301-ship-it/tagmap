@@ -115,7 +115,7 @@ function Stamina({ value, running, ward }: { value: number; running: boolean; wa
   const low = value < 30;
   return (
     <div className="min-w-0 flex-1">
-      <div className="mb-1.5 flex items-center justify-between gap-2 text-[0.875rem] font-semibold">
+      <div className="mb-1.5 flex items-center justify-between gap-2 text-[0.9375rem] font-semibold">
         <span className="flex items-center gap-1.5"><Zap size={16} aria-hidden className={low ? 'text-warning' : 'text-hider'} />{running ? t('running') : t('stamina')}</span>
         {ward ? <span className="text-success">{t('wardOn')}</span> : <span className="num text-secondary">{Math.round(value)}%</span>}
       </div>
@@ -128,7 +128,7 @@ function Stamina({ value, running, ward }: { value: number; running: boolean; wa
 
 function Tray({ items, onPick }: { items: PlayerPowerup[]; onPick: (p: PlayerPowerup) => void }) {
   const { t } = useT();
-  if (!items.length) return <p className="px-1 text-[0.875rem] text-secondary">{t('emptyTray')}</p>;
+  if (!items.length) return <p className="px-1 text-[0.9375rem] text-secondary">{t('emptyTray')}</p>;
   return (
     <ul aria-label={t('yourPowerups')} className="scroll-quiet -mx-4 flex gap-2 overflow-x-auto px-4">
       <AnimatePresence initial={false}>

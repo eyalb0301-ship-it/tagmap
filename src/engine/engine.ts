@@ -43,7 +43,7 @@ const MAX_HUMAN_MPS = 11;
 // ───────────────────────── creation & membership ─────────────────────────
 
 export function createGame(
-  o: { id?: string; code: string; host: { id: string; nickname: string }; config: GameConfig; mode?: GameMode },
+  o: { id?: string; code: string; host: { id: string; nickname: string; role?: Role }; config: GameConfig; mode?: GameMode },
   ctx: Ctx,
 ): GameState {
   const state: GameState = {

@@ -141,9 +141,9 @@ export function GameScreen({ src }: { src: GameSource }) {
         <Island v={v} clock={src.clock} alert={alert} />
         <div className="flex items-center gap-2">
           <PlayersButton n={v.players.length} onOpen={() => setPlayers(true)} />
-          {gps && (gps.status === 'ok' || gps.status === 'weak') && <div className="glass rounded-full px-3.5 py-1.5 text-[0.8125rem]"><GpsMeter accuracy={gps.accuracy} /></div>}
+          {gps && (gps.status === 'ok' || gps.status === 'weak') && <div className="glass rounded-full px-3.5 py-1.5 text-[0.875rem]"><GpsMeter accuracy={gps.accuracy} /></div>}
         </div>
-        {mapOffline && <p className="glass flex items-center gap-2 rounded-full px-4 py-1.5 text-[0.8125rem] text-secondary"><WifiOff size={14} aria-hidden />{t('mapOffline')}</p>}
+        {mapOffline && <p className="glass flex items-center gap-2 rounded-full px-4 py-1.5 text-[0.875rem] text-secondary"><WifiOff size={14} aria-hidden />{t('mapOffline')}</p>}
       </div>
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">

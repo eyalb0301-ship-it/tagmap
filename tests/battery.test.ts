@@ -52,7 +52,7 @@ const strip = (v: PlayerView) => JSON.parse(JSON.stringify({ ...v, footprints: [
 test('small answers rebuild exactly the full view, and pace never misses a deadline', async () => {
   const store = new MemoryStore();
   for (const id of ['a', 'b']) await store.updateProfile(id, { nickname: id, ageVerified: true });
-  const lobby = await createLobby(store, 'a', C);
+  const lobby = await createLobby(store, 'a', { center: C });
   await joinLobby(store, 'b', lobby.code);
 
   const first = await sync(store, lobby.id, 'b', null);
@@ -99,7 +99,7 @@ test('small answers rebuild exactly the full view, and pace never misses a deadl
 test('while people walk, only what changed is sent, and the phone still ends up with the whole picture', async () => {
   const store = new MemoryStore();
   for (const id of ['a', 'b', 'c']) await store.updateProfile(id, { nickname: `name-${id}`, ageVerified: true });
-  const { id, code } = await createLobby(store, 'a', C);
+  const { id, code } = await createLobby(store, 'a', { center: C });
   for (const p of ['b', 'c']) await joinLobby(store, p, code);
   for (const [userId, role] of [['a', 'seeker'], ['b', 'hider'], ['c', 'seeker']] as const) await perform(store, id, 'a', { type: 'set_role', userId, role });
   await perform(store, id, 'a', { type: 'start' });

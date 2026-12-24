@@ -1,6 +1,6 @@
 import {
-  act, addPlayer, createGame, DEFAULT_CENTER, defaultConfig, forgetPlayer, GameError, GANEI_TAL, getPlayer, joinCode, liveCtx, pointInPolygon, reportPosition, tick, viewFor,
-  type Ctx, type GameAction, type GameState, type LatLng, type PlayerView, type PositionFix,
+  act, addPlayer, createGame, defaultConfig, forgetPlayer, GameError, GANEI_TAL, getPlayer, joinCode, liveCtx, pointInPolygon, reportPosition, tick, viewFor, villageConfig,
+  type Ctx, type GameAction, type GameConfig, type GameState, type LatLng, type PlayerView, type PositionFix, type Role,
 } from '@/engine';
 import { ApiError } from './http';
 import type { Store } from './store';
@@ -54,13 +54,21 @@ async function requireReady(store: Store, userId: string) {
 
 /** Hosts in Ganei Tal, or who did not share where they are, get the whole village. Elsewhere it is a circle around the host. */
 const lobbyConfig = (center?: LatLng) =>
-  center && !pointInPolygon(center, GANEI_TAL.outline) ? defaultConfig(center) : { ...defaultConfig(DEFAULT_CENTER, 'standard'), ...GANEI_TAL };
+  center && !pointInPolygon(center, GANEI_TAL.outline) ? defaultConfig(center) : villageConfig();
 
-export async function createLobby(store: Store, userId: string, center?: LatLng): Promise<PlayerView> {
+export interface NewLobby {
+  /** Where to put the area when the host did not choose one. */
+  center?: LatLng;
+  config?: GameConfig;
+  /** The side the host starts on. */
+  role?: Role;
+}
+
+export async function createLobby(store: Store, userId: string, { center, config, role }: NewLobby = {}): Promise<PlayerView> {
   const p = await requireReady(store, userId);
   for (let i = 0; i < 6; i++) {
     const ctx = liveCtx();
-    const state = createGame({ code: joinCode(), host: { id: p.id, nickname: p.nickname }, config: lobbyConfig(center) }, ctx);
+    const state = createGame({ code: joinCode(), host: { id: p.id, nickname: p.nickname, role }, config: config ?? lobbyConfig(center) }, ctx);
     if (await store.commit(state, 0, false)) return viewFor(state, userId, ctx.now);
   }
   throw new ApiError(503, 'busy');

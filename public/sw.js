@@ -1,10 +1,10 @@
 /* TagMap service worker.
- * Offline: home, tutorial, demo, settings, saved demo replays. Never cached: /api (positions, lobbies, personal data). */
+ * Offline: home, steps, tutorial, demo, settings, saved demo replays. Never cached: /api (positions, lobbies, personal data). */
 const V = 'tagmap-1';
 const SHELL = `${V}-shell`;
 const TILES = `${V}-tiles`;
 const TILE_LIMIT = 700;
-const PAGES = ['/', '/tutorial', '/demo', '/settings', '/news', '/replays', '/replays/view'];
+const PAGES = ['/', '/steps', '/tutorial', '/demo', '/settings', '/news', '/replays', '/replays/view'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {

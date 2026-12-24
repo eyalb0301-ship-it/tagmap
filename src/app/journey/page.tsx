@@ -1,7 +1,7 @@
-import type { Metadata } from 'next';
 import { JourneyScreen } from '@/components/profile/JourneyScreen';
+import { pageMeta } from '@/lib/pages';
 
-export const metadata: Metadata = { title: 'Our Journey' };
+export const metadata = pageMeta('/journey');
 export default function Page() {
   return <JourneyScreen />;
 }

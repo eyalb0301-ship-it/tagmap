@@ -5,10 +5,12 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { DEFAULT_CENTER, GANEI_TAL, LIMITS, uuid, zoneCircle, type GameConfig, type LatLng } from '@/engine';
 import { useT } from '@/i18n';
 import { locateOnce } from '@/lib/hooks';
+import { canAsk, ensureLocation, useLocationAccess } from '@/store/location';
 import { toast } from '@/store/toasts';
 import { MapCredit, useMap } from '../game/GameMap';
 import { Button, IconButton } from '../ui/Button';
 import { Segmented } from '../ui/controls';
+import { LocationPrompt } from '../ui/LocationPrompt';
 
 /** Still picture of the area, for the lobby card. */
 export function AreaPreview({ config }: { config: GameConfig }) {
@@ -28,7 +30,7 @@ export function AreaPreview({ config }: { config: GameConfig }) {
 
 type Tool = 'center' | 'circle' | 'poly';
 
-export function AreaEditor({ config, onDone, onCancel }: { config: GameConfig; onDone: (c: GameConfig) => void; onCancel: () => void }) {
+export function AreaEditor({ config, link, onDone, onCancel }: { config: GameConfig; link?: string; onDone: (c: GameConfig) => void; onCancel: () => void }) {
   const { t } = useT();
   const { el, ctl } = useMap(config.center, 14);
   const [draft, setDraft] = useState(config);
@@ -62,8 +64,21 @@ export function AreaEditor({ config, onDone, onCancel }: { config: GameConfig; o
     };
   });
 
+  /** Explained first. The browser's own question says nothing about why. */
+  const toMe = async () => {
+    await ensureLocation();
+    if (canAsk() && useLocationAccess.getState().access !== 'granted') return;
+    try {
+      const center = await locateOnce();
+      patch({ center, outline: undefined });
+      ctl?.fit({ center, radiusM: draft.radiusM }, draft.radiusM, { top: 150, bottom: 300, left: 24, right: 24 });
+    } catch (e) {
+      toast(t((e as { code?: number }).code === 1 ? 'gps_denied' : 'areaHere'), 'bad');
+    }
+  };
+
   return (
-    <div className="fixed inset-0 z-20 bg-canvas">
+    <div className="fixed inset-0 z-40 bg-canvas">
       <div ref={el} role="application" aria-label={t('area')} className="absolute inset-0 size-full" />
       <div className="pointer-events-none absolute inset-x-0 top-0 grid justify-items-center gap-2 px-safe pt-safe">
         <div className="glass-strong pointer-events-auto w-full max-w-md rounded-full p-1">
@@ -72,14 +87,14 @@ export function AreaEditor({ config, onDone, onCancel }: { config: GameConfig; o
             options={[{ value: 'center', label: t('toolCenter') }, { value: 'circle', label: t('toolCircle') }, { value: 'poly', label: t('toolPoly') }]}
           />
         </div>
-        <p role="status" className="glass max-w-md rounded-2xl px-4 py-2 text-center text-[0.875rem] font-medium">{t(tool === 'center' ? 'areaCenterHint' : tool === 'circle' ? 'areaCircleHint' : 'areaPolyHint')}</p>
+        <p role="status" className="glass max-w-md rounded-2xl px-4 py-2 text-center text-[0.9375rem] font-medium">{t(tool === 'center' ? 'areaCenterHint' : tool === 'circle' ? 'areaCircleHint' : 'areaPolyHint')}</p>
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="flex w-full max-w-md items-end justify-between">
           <MapCredit className="pointer-events-auto" />
           <IconButton
             label={t('myLocation')} className="pointer-events-auto"
-            onClick={() => locateOnce().then((center) => { patch({ center, outline: undefined }); ctl?.fit({ center, radiusM: draft.radiusM }, draft.radiusM, { top: 150, bottom: 300, left: 24, right: 24 }); }, (e: { code?: number }) => toast(t(e.code === 1 ? 'gps_denied' : 'areaHere'), 'bad'))}
+            onClick={() => void toMe()}
           >
             <LocateFixed size={21} />
           </IconButton>
@@ -105,7 +120,7 @@ export function AreaEditor({ config, onDone, onCancel }: { config: GameConfig; o
           )}
           {tool !== 'center' && (
             <ul className="scroll-quiet mt-3 grid max-h-32 gap-2 overflow-y-auto">
-              {draft.zones.length === 0 && <li className="px-1 text-[0.875rem] text-secondary">{t('zoneNone')}</li>}
+              {draft.zones.length === 0 && <li className="px-1 text-[0.9375rem] text-secondary">{t('zoneNone')}</li>}
               {draft.zones.map((z) => (
                 <li key={z.id} className="flex items-center gap-1 rounded-2xl bg-control ps-4">
                   <input
@@ -123,6 +138,7 @@ export function AreaEditor({ config, onDone, onCancel }: { config: GameConfig; o
           </div>
         </section>
       </div>
+      <LocationPrompt link={link} />
     </div>
   );
 }

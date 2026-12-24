@@ -15,11 +15,12 @@
   --success-green: #30d158;
   --warning-orange: #ff9f0a;
   --text-primary: #f5f7fa;
-  --text-secondary: rgba(235, 235, 245, 0.65);
-  /* About 3:1 on the base colour: decoration and disabled states only, never something you have to read. */
-  --text-tertiary: rgba(235, 235, 245, 0.38);
-  --divider: rgba(255, 255, 255, 0.08);
-  --hairline: rgba(255, 255, 255, 0.1);
+  /* About 11:1 on cards, so it can be read in daylight. */
+  --text-secondary: rgba(235, 238, 245, 0.84);
+  /* Decoration only, never something you have to read. */
+  --text-tertiary: rgba(235, 238, 245, 0.55);
+  --divider: rgba(255, 255, 255, 0.12);
+  --hairline: rgba(255, 255, 255, 0.16);
 }
 
 @theme inline {
@@ -80,6 +81,7 @@
     outline-offset: 2px;
   }
   dialog {
+    --nav-h: 0px;
     color: inherit;
     max-width: none;
     max-height: none;
@@ -115,7 +117,26 @@
   padding-top: max(0.75rem, env(safe-area-inset-top));
 }
 @utility pb-safe {
-  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  padding-bottom: calc(max(1rem, env(safe-area-inset-bottom)) + var(--nav-h, 0px));
+}
+/* Small phones and phones on their side. */
+@custom-variant short (@media (max-height: 640px));
+
+/* Room for the bottom bar, on the pages that have one. */
+@utility with-tabs {
+  --nav-h: calc(4.25rem + env(safe-area-inset-bottom));
+}
+/* Moving with the keyboard never leaves the focused control behind the bars at the bottom. */
+html:has(.with-tabs) {
+  scroll-padding-bottom: calc(6.25rem + env(safe-area-inset-bottom));
+}
+html:has(.next-bar) {
+  scroll-padding-bottom: calc(12.5rem + env(safe-area-inset-bottom));
+}
+@media (max-height: 640px) {
+  html:has(.next-bar) {
+    scroll-padding-bottom: calc(6.25rem + env(safe-area-inset-bottom));
+  }
 }
 @utility px-safe {
   padding-inline: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
@@ -198,7 +219,7 @@ input[type='range']::-moz-range-thumb {
   border-radius: 9999px;
   background: rgba(11, 13, 16, 0.82);
   color: var(--text-primary);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.4;
   white-space: nowrap;
@@ -291,7 +312,7 @@ input[type='range']::-moz-range-thumb {
   padding: 0.0625rem 0.5rem;
   border-radius: 9999px;
   background: rgba(11, 13, 16, 0.82);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   white-space: nowrap;
 }

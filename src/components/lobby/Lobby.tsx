@@ -1,12 +1,10 @@
 'use client';
 
-import { BatteryLow, Copy, Crown, Map as MapIcon, MapPin, QrCode, Satellite, Share2, Shuffle, SunMedium, Trash2, UserMinus } from 'lucide-react';
+import { BatteryLow, Copy, Crown, Map as MapIcon, MapPin, QrCode, Satellite, Share2, Shuffle, SunMedium, UserMinus } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useRef, useState } from 'react';
-import { LIMITS, PRESETS, suggestedSeekers, type GameAction, type GameConfig, type PresetId, type Role } from '@/engine';
+import { suggestedSeekers, type GameAction, type GameConfig, type Role } from '@/engine';
 import { errorKey, formatDistance, useT } from '@/i18n';
-import { api } from '@/lib/api';
-import type { HostPreset } from '@/lib/contracts';
 import { useGpsCheck, useLowBattery } from '@/lib/hooks';
 import { copyText } from '@/lib/share';
 import { openLocationPrompt, useLocationAccess } from '@/store/location';
@@ -14,12 +12,13 @@ import { toast } from '@/store/toasts';
 import type { GameSource } from '../game/types';
 import { ChatButton } from '../chat/ChatButton';
 import { Button } from '../ui/Button';
-import { Group, Row, RowButton, RowDuration, RowSlider, RowSwitch, Segmented } from '../ui/controls';
+import { Group, Row, RowButton, Segmented } from '../ui/controls';
 import { GpsMeter } from '../ui/GpsMeter';
 import { LocationPrompt } from '../ui/LocationPrompt';
 import { Screen } from '../ui/Screen';
 import { Confirm, Sheet } from '../ui/Sheet';
 import { AreaEditor, AreaPreview } from './AreaMap';
+import { Presets, RuleRows } from './Rules';
 
 export function Lobby({ src }: { src: GameSource }) {
   const { t } = useT();
@@ -57,7 +56,7 @@ export function Lobby({ src }: { src: GameSource }) {
   const size = c.outline ? t('wholeVillage') : `${t('radius')} ${formatDistance(t, c.radiusM)}`;
   const patch = (p: Partial<GameConfig>, keepName = false) => setDraft({ ...c, ...p, ...(keepName ? {} : { presetName: 'custom' }) });
 
-  if (editing) return <AreaEditor config={c} onCancel={() => setEditing(false)} onDone={(x) => { setDraft(x); setEditing(false); }} />;
+  if (editing) return <AreaEditor config={c} link={`${location.origin}/j/${v.code}`} onCancel={() => setEditing(false)} onDone={(x) => { setDraft(x); setEditing(false); }} />;
 
   const link = typeof location === 'undefined' ? '' : `${location.origin}/j/${v.code}`;
   const copy = async () => {
@@ -79,7 +78,7 @@ export function Lobby({ src }: { src: GameSource }) {
   return (
     <Screen title={t('lobbyTitle')} back={() => setLeaving(true)} aside={src.chat && <ChatButton {...src.chat} wide />}>
       <section className="card p-5 text-center">
-        <p className="text-[0.875rem] text-secondary">{t('codeLabel')}</p>
+        <p className="text-[0.9375rem] text-secondary">{t('codeLabel')}</p>
         <button type="button" onClick={copy} dir="ltr" aria-label={`${v.code}. ${t('copyLink')}`} className="num my-1 text-[2.875rem] leading-tight font-bold tracking-[0.16em] ps-[0.16em]">{v.code}</button>
         <Button look="primary" className="mt-2 w-full" onClick={share}><Share2 size={19} aria-hidden />{t('shareInvite')}</Button>
         <div className="mt-2 grid grid-cols-2 gap-2">
@@ -99,7 +98,7 @@ export function Lobby({ src }: { src: GameSource }) {
             <div key={p.id} className="flex min-h-16 items-center gap-2 px-4 py-2">
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5 truncate font-medium">{p.isHost && <Crown size={16} aria-label={t('host')} className="shrink-0 text-mission" />}{p.nickname}</span>
-                {(mine || p.away) && <span className="text-[0.8125rem] text-secondary">{t(mine ? 'you' : 'offline')}</span>}
+                {(mine || p.away) && <span className="text-[0.875rem] text-secondary">{t(mine ? 'you' : 'offline')}</span>}
               </span>
               {host || mine ? (
                 <Segmented<Role>
@@ -123,20 +122,13 @@ export function Lobby({ src }: { src: GameSource }) {
       {host && <Presets config={c} apply={(p) => patch(p, true)} />}
 
       <Group title={t('rules')} note={t('whoSees')}>
-        <RowSlider disabled={!host} title={t('headStart')} value={c.headStartS} min={LIMITS.headStartS[0]} max={LIMITS.headStartS[1]} step={30} format={(s) => (s % 60 ? `${Math.floor(s / 60)}:30` : t('minutes', { n: s / 60 }))} onChange={(headStartS) => patch({ headStartS })} />
-        <RowDuration seconds={c.durationS} onChange={host ? (durationS) => patch({ durationS }) : undefined} />
-        <RowSlider disabled={!host} title={t('freezeRange')} value={c.freezeRangeM} min={LIMITS.freezeRangeM[0]} max={LIMITS.freezeRangeM[1]} step={5} format={(m) => t('meters', { n: m })} onChange={(freezeRangeM) => patch({ freezeRangeM })} />
-        <RowSwitch disabled={!host} title={t('missions')} hint={t('missionsHint')} checked={c.missionsEnabled} onChange={(missionsEnabled) => patch({ missionsEnabled })} />
-        <RowSwitch disabled={!host} title={t('powerups')} hint={t('powerupsHint')} checked={c.powerupsEnabled} onChange={(powerupsEnabled) => patch({ powerupsEnabled })} />
-        <RowSwitch disabled={!host} title={t('shrinking')} checked={c.shrinkingEnabled} onChange={(shrinkingEnabled) => patch({ shrinkingEnabled })} />
-        {c.shrinkingEnabled && <RowSlider disabled={!host} title={t('shrinkEvery')} value={c.shrinkIntervalS / 60} min={1} max={15} step={1} format={(m) => t('minutes', { n: m })} onChange={(m) => patch({ shrinkIntervalS: m * 60 })} />}
-        <RowSlider disabled={!host} title={t('maxPlayers')} value={c.maxPlayers} min={Math.max(2, v.players.length)} max={LIMITS.maxPlayers[1]} step={1} format={String} onChange={(maxPlayers) => patch({ maxPlayers })} />
+        <RuleRows config={c} patch={patch} disabled={!host} minPlayers={v.players.length} />
       </Group>
 
       <GpsCard key={access} access={access} />
 
       <div className="grid gap-3">
-        {!ready && <p className="text-center text-[0.875rem] text-secondary">{t('needTeams')}</p>}
+        {!ready && <p className="text-center text-[0.9375rem] text-secondary">{t('needTeams')}</p>}
         {host ? (
           <Button
             look="primary" size="lg" disabled={!ready || starting}
@@ -156,64 +148,13 @@ export function Lobby({ src }: { src: GameSource }) {
         <div className="grid justify-items-center gap-4 py-4">
           <div className="rounded-[1.75rem] bg-white p-5"><QRCodeSVG value={link} size={232} level="M" title={link} /></div>
           <p dir="ltr" className="num text-[2rem] font-bold tracking-[0.16em]">{v.code}</p>
-          <Button className="w-full" onClick={copy}><Copy size={18} aria-hidden /><span dir="ltr" className="truncate text-[0.875rem]">{link}</span></Button>
+          <Button className="w-full" onClick={copy}><Copy size={18} aria-hidden /><span dir="ltr" className="truncate text-[0.9375rem]">{link}</span></Button>
         </div>
       </Sheet>
       <LocationPrompt auto link={link} />
       <Confirm open={leaving} onClose={() => setLeaving(false)} title={t('leave')} body={t('leaveConfirm')} action={t('leave')} onConfirm={src.leave} />
       <Confirm open={!!kick} onClose={() => setKick(null)} title={t('kick', { name: kick?.nickname ?? '' })} action={t('kick', { name: kick?.nickname ?? '' })} onConfirm={() => kick && void run({ type: 'kick', userId: kick.id })} />
     </Screen>
-  );
-}
-
-function Presets({ config, apply }: { config: GameConfig; apply: (p: Partial<GameConfig>) => void }) {
-  const { t } = useT();
-  const [mine, setMine] = useState<HostPreset[]>([]);
-  const [naming, setNaming] = useState(false);
-  const [name, setName] = useState('');
-  useEffect(() => void api<HostPreset[]>('GET', '/api/presets').then(setMine, () => {}), []);
-  const chip = (on: boolean) => `min-h-12 rounded-full px-5 font-semibold whitespace-nowrap ${on ? 'bg-primary text-ink' : 'bg-control'}`;
-  const save = async () => {
-    try {
-      const p = await api<HostPreset>('POST', '/api/presets', { name: name.trim(), config });
-      setMine((m) => [...m.filter((x) => x.name !== p.name), p]);
-      setNaming(false);
-      setName('');
-      toast(t('presetSaved'), 'good');
-    } catch (e) {
-      toast(t(errorKey((e as { code: string }).code)), 'bad');
-    }
-  };
-  return (
-    <section>
-      <h2 className="mb-2 px-4 text-[0.9375rem] font-semibold tracking-normal text-secondary">{t('presets')}</h2>
-      <div className="scroll-quiet -mx-4 flex gap-2 overflow-x-auto px-4">
-        {(Object.keys(PRESETS) as PresetId[]).map((id) => (
-          <button key={id} type="button" aria-pressed={config.presetName === id} onClick={() => apply({ ...PRESETS[id], ...(config.outline ? { radiusM: config.radiusM } : {}), presetName: id })} className={chip(config.presetName === id)}>{t(`preset_${id}`)}</button>
-        ))}
-        {mine.map((p) => (
-          <span key={p.id} className="flex">
-            {/* A saved preset brings back the rules and the place. */}
-            <button type="button" aria-pressed={config.presetName === p.name} onClick={() => apply({ outline: undefined, ...p.config, presetName: p.name })} className={`${chip(config.presetName === p.name)} rounded-e-none pe-2`}>{p.name}</button>
-            <button
-              type="button" aria-label={t('presetDelete', { name: p.name })}
-              onClick={() => void api('DELETE', `/api/presets?id=${p.id}`).then(() => setMine((m) => m.filter((x) => x.id !== p.id)), () => {})}
-              className={`${chip(config.presetName === p.name)} rounded-s-none ps-2 pe-4`}
-            >
-              <Trash2 size={16} />
-            </button>
-          </span>
-        ))}
-        <button type="button" onClick={() => setNaming(true)} className="min-h-12 rounded-full border border-hairline px-5 font-semibold whitespace-nowrap text-hider">{t('presetSave')}</button>
-      </div>
-      <Sheet open={naming} onClose={() => setNaming(false)} title={t('presetSave')}>
-        <form className="grid gap-3 py-3" onSubmit={(e) => { e.preventDefault(); if (name.trim()) void save(); }}>
-          <label htmlFor="preset" className="font-medium">{t('presetName')}</label>
-          <input id="preset" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} className="min-h-13 rounded-2xl border border-hairline bg-control px-4 text-[1.0625rem]" />
-          <Button type="submit" look="primary" size="lg" disabled={!name.trim()}>{t('save')}</Button>
-        </form>
-      </Sheet>
-    </section>
   );
 }
 

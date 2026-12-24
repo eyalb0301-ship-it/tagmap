@@ -5,7 +5,7 @@ import { ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useId, type CSSProperties, type ReactNode } from 'react';
 import { DURATIONS } from '@/engine';
-import { useT } from '@/i18n';
+import { useT, type T } from '@/i18n';
 import { buzz } from '@/lib/sound';
 import { spring } from './motion';
 
@@ -47,7 +47,7 @@ export function Group({ title, note, children, action }: { title?: string; note?
         </div>
       )}
       <div className="card divide-y divide-divider overflow-hidden">{children}</div>
-      {note && <p className="mt-2 px-4 text-[0.8125rem] text-secondary">{note}</p>}
+      {note && <p className="mt-2 px-4 text-[0.875rem] text-secondary">{note}</p>}
     </section>
   );
 }
@@ -65,7 +65,7 @@ function RowBody({ icon, title, hint, end }: RowProps) {
       {icon && <span className="grid size-9 shrink-0 place-items-center rounded-[0.625rem] bg-control">{icon}</span>}
       <span className="min-w-0 flex-1">
         <span className="block font-medium">{title}</span>
-        {hint && <span className="mt-0.5 block text-[0.8125rem] text-secondary">{hint}</span>}
+        {hint && <span className="mt-0.5 block text-[0.875rem] text-secondary">{hint}</span>}
       </span>
       {end}
     </>
@@ -110,32 +110,39 @@ export function RowSwitch({ checked, onChange, disabled, ...p }: RowProps & { ch
   );
 }
 
-export function RowSlider({ title, value, min, max, step, format, onChange, disabled }: {
-  title: string; value: number; min: number; max: number; step: number; format: (v: number) => string; onChange: (v: number) => void; disabled?: boolean;
+export function RowSlider({ title, hint, invalid, value, min, max, step, format, onChange, disabled }: {
+  /** `invalid`: id of the message that says what is wrong. */
+  title: string; hint?: string; invalid?: string; value: number; min: number; max: number; step: number; format: (v: number) => string; onChange: (v: number) => void; disabled?: boolean;
 }) {
   const id = useId();
   return (
     <div className="px-4 pt-2.5">
       <div className="flex items-baseline justify-between gap-3">
         <label htmlFor={id} className="font-medium">{title}</label>
-        <output htmlFor={id} className="num text-secondary">{format(value)}</output>
+        <output htmlFor={id} className="num shrink-0 font-semibold">{format(value)}</output>
       </div>
-      <input id={id} type="range" style={{ '--p': (value - min) / (max - min || 1) } as CSSProperties} min={min} max={max} step={step} value={value} disabled={disabled} aria-valuetext={format(value)} onChange={(e) => onChange(Number(e.target.value))} />
+      {hint && <p id={`${id}h`} className="mt-0.5 text-[0.875rem] text-secondary">{hint}</p>}
+      <input id={id} type="range" style={{ '--p': (value - min) / (max - min || 1) } as CSSProperties} min={min} max={max} step={step} value={value} disabled={disabled} aria-valuetext={format(value)} aria-invalid={!!invalid} aria-describedby={invalid ?? (hint ? `${id}h` : undefined)} onChange={(e) => onChange(Number(e.target.value))} />
     </div>
   );
 }
 
+export function minutesText(t: T, seconds: number): string {
+  const m = Math.round(seconds / 60);
+  return m === 60 ? t('hour') : m > 60 ? t('hourAnd', { n: m - 60 }) : t('minutes', { n: m });
+}
+
 /** Round length as a row of choices. Players who cannot change it just see the value. */
-export function RowDuration({ seconds, onChange }: { seconds: number; onChange?: (s: number) => void }) {
+export function RowDuration({ seconds, hint, onChange }: { seconds: number; hint?: string; onChange?: (s: number) => void }) {
   const { t } = useT();
   const m = Math.round(seconds / 60);
-  const text = m === 60 ? t('hour') : m > 60 ? t('hourAnd', { n: m - 60 }) : t('minutes', { n: m });
   return (
     <div className="grid gap-2.5 px-4 py-3">
       <div className="flex items-baseline justify-between gap-3">
         <span className="font-medium">{t('duration')}</span>
-        <output className="num text-secondary">{text}</output>
+        <output className="num shrink-0 font-semibold">{minutesText(t, seconds)}</output>
       </div>
+      {hint && <p className="-mt-2 text-[0.875rem] text-secondary">{hint}</p>}
       {onChange && <Segmented label={`${t('duration')}, ${t('minutes', { n: '' }).trim()}`} value={m} options={DURATIONS.map((n) => ({ value: n, label: <span className="num">{n}</span> }))} onChange={(n) => onChange(n * 60)} />}
     </div>
   );

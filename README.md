@@ -58,6 +58,8 @@ npm run dev:phone
 | `src/sim` | בוטים ומשחק הדמו |
 | `src/server`, `src/app/api` | השרת, עם אחסון Supabase או זיכרון |
 | `src/components`, `src/i18n` | מסכים וטקסטים |
+| `src/components/AppShell.tsx`, `src/lib/pages.ts` | הסרגל התחתון, שמות המסכים וכותרות הדפדפן |
+| `src/components/lobby/Rules.tsx` | הגדרות המשחק, משותפות למסך היצירה ולחדר המשחק |
 | `supabase/migrations` | מסד הנתונים והרשאות הגישה |
 
 ## בדיקות

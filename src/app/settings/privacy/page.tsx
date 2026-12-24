@@ -1,7 +1,7 @@
-import type { Metadata } from 'next';
 import { PrivacyScreen } from '@/components/settings/PrivacyScreen';
+import { pageMeta } from '@/lib/pages';
 
-export const metadata: Metadata = { title: 'Privacy and data' };
+export const metadata = pageMeta('/settings/privacy');
 export default function Page() {
   return <PrivacyScreen />;
 }

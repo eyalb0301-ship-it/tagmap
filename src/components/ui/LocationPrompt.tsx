@@ -1,11 +1,12 @@
 'use client';
 
-import { Check, ChevronDown, Copy, LoaderCircle, MapPin, RotateCw, Satellite, SlidersHorizontal, TriangleAlert } from 'lucide-react';
+import { Check, ChevronDown, Clock, Copy, Eye, LoaderCircle, LogOut, MapPin, RotateCw, Satellite, SlidersHorizontal, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useT, type Key } from '@/i18n';
 import { device, type Device } from '@/lib/platform';
 import { copyText } from '@/lib/share';
 import { askLocation, canAsk, closeLocationPrompt, permission, refreshAccess, useLocationAccess, type Problem } from '@/store/location';
+import { keepNewGame } from '@/store/newGame';
 import { Button } from './Button';
 import { Sheet } from './Sheet';
 
@@ -73,6 +74,7 @@ export function LocationPrompt({ auto = false, link }: { auto?: boolean; link?: 
   const denied = access === 'denied';
   const found = problem === 'signal' || problem === 'timeout';
   const reload = () => {
+    if (location.pathname === '/create') keepNewGame();
     try {
       sessionStorage.setItem(RELOADED, '1');
     } catch { /* private mode */ }
@@ -85,9 +87,20 @@ export function LocationPrompt({ auto = false, link }: { auto?: boolean; link?: 
       open={open} onClose={closeLocationPrompt}
       title={inApp ? t('locInAppTitle', { app: real }) : t(denied ? 'locBlockedTitle' : 'locTitle')}
       note={inApp ? t('locInAppBody') : t(denied ? 'locBlockedBody' : 'locBody')}
+      footer={
+        <div className="grid gap-2 px-5 pt-3">
+          {/* The browser is asked inside the tap itself, with nothing before it. */}
+        <Button look={inApp ? 'control' : 'primary'} size="lg" disabled={busy} aria-busy={busy} onClick={() => askLocation()}>
+          {busy ? <LoaderCircle size={20} className="animate-spin" aria-hidden /> : <MapPin size={20} aria-hidden />}
+          {t(busy ? (denied || found ? 'locBusy' : 'locAnswer') : inApp ? 'locHere' : denied || problem ? 'locRetry' : 'locAllow')}
+        </Button>
+        {!inApp && denied && d.webkit && tries > 0 && <Button size="lg" onClick={reload}><RotateCw size={19} aria-hidden />{t('locReload')}</Button>}
+        <Button look="plain" onClick={closeLocationPrompt}>{t(found ? 'locGoOn' : 'locLater')}</Button>
+        </div>
+      }
     >
-      <div className="grid gap-2.5 pt-3">
-        {inApp ? <OpenElsewhere link={link ?? location.href} app={real} /> : denied && <Steps d={d} system={system} />}
+      <div className="grid gap-2.5 pt-3 pb-4">
+        {inApp ? <OpenElsewhere link={link ?? location.href} app={real} /> : denied ? <Steps d={d} system={system} /> : !problem && <Why />}
         <div role="status" className="empty:hidden">
           {!busy && problem && (
             <p className="mb-1 flex items-start gap-2.5 rounded-2xl bg-control p-4 font-medium text-warning">
@@ -96,15 +109,25 @@ export function LocationPrompt({ auto = false, link }: { auto?: boolean; link?: 
           )}
           {!busy && !problem && denied && tries > 0 && <p className="mb-1 px-1 font-medium text-warning">{t('locStill')}</p>}
         </div>
-        {/* The browser is asked inside the tap itself, with nothing before it. */}
-        <Button look={inApp ? 'control' : 'primary'} size="lg" disabled={busy} aria-busy={busy} onClick={() => askLocation()}>
-          {busy ? <LoaderCircle size={20} className="animate-spin" aria-hidden /> : <MapPin size={20} aria-hidden />}
-          {t(busy ? (denied || found ? 'locBusy' : 'locAnswer') : inApp ? 'locHere' : denied || problem ? 'locRetry' : 'locAllow')}
-        </Button>
-        {!inApp && denied && d.webkit && tries > 0 && <Button size="lg" onClick={reload}><RotateCw size={19} aria-hidden />{t('locReload')}</Button>}
-        <Button look="plain" onClick={closeLocationPrompt}>{t(found ? 'locGoOn' : 'locLater')}</Button>
       </div>
     </Sheet>
+  );
+}
+
+const WHY: [LucideIcon, Key, Key][] = [[Clock, 'locWhen', 'locWhenBody'], [Eye, 'locWho', 'locWhoBody'], [LogOut, 'locStop', 'locStopBody']];
+
+/** Read before the browser asks, because its own question explains nothing. */
+function Why() {
+  const { t } = useT();
+  return (
+    <dl className="mb-1 grid gap-3.5 rounded-2xl bg-control p-4">
+      {WHY.map(([Icon, title, body]) => (
+        <div key={title} className="grid grid-cols-[1.5rem_1fr] gap-x-3">
+          <dt className="contents"><Icon size={20} aria-hidden className="mt-0.5 text-hider" /><span className="font-semibold">{t(title)}</span></dt>
+          <dd className="col-start-2 text-[0.9375rem] text-secondary">{t(body)}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -114,7 +137,7 @@ function List({ keys, app }: { keys: Key[]; app: string }) {
     <ol className="grid gap-2.5">
       {keys.map((k, i) => (
         <li key={k} className="flex items-start gap-3">
-          <span aria-hidden className="num grid size-6 shrink-0 place-items-center rounded-full bg-primary text-[0.8125rem] font-bold text-ink">{i + 1}</span>
+          <span aria-hidden className="num grid size-6 shrink-0 place-items-center rounded-full bg-primary text-[0.875rem] font-bold text-ink">{i + 1}</span>
           <span className="font-medium">{t(k, { app })}</span>
         </li>
       ))}
@@ -129,8 +152,8 @@ function Steps({ d, system }: { d: Device; system: boolean }) {
   return (
     <div className="mb-1 grid gap-4 rounded-2xl bg-control p-4">
       {!onDevice && (
-        <div aria-hidden dir="ltr" className="flex h-11 items-center gap-2.5 rounded-full bg-canvas px-2 text-[0.875rem] text-secondary">
-          <span className="grid h-8 min-w-8 place-items-center rounded-full bg-primary px-2 font-semibold text-ink ring-4 ring-primary/25">{d.platform === 'ios' ? <span className="text-[0.8125rem]">a<span className="text-[1.0625rem]">A</span></span> : <SlidersHorizontal size={17} />}</span>
+        <div aria-hidden dir="ltr" className="flex h-11 items-center gap-2.5 rounded-full bg-canvas px-2 text-[0.9375rem] text-secondary">
+          <span className="grid h-8 min-w-8 place-items-center rounded-full bg-primary px-2 font-semibold text-ink ring-4 ring-primary/25">{d.platform === 'ios' ? <span className="text-[0.875rem]">a<span className="text-[1.0625rem]">A</span></span> : <SlidersHorizontal size={17} />}</span>
           <span className="truncate">{location.host}</span>
         </div>
       )}
@@ -152,7 +175,7 @@ function OpenElsewhere({ link, app }: { link: string; app: string }) {
     <>
       <div className="mb-1 grid gap-3 rounded-2xl bg-control p-4">
         <List keys={['locApp1', 'locApp2', 'locApp3']} app={app} />
-        <p dir="ltr" className="rounded-xl bg-canvas px-3 py-2.5 text-[0.875rem] break-all text-secondary select-all">{link}</p>
+        <p dir="ltr" className="rounded-xl bg-canvas px-3 py-2.5 text-[0.9375rem] break-all text-secondary select-all">{link}</p>
       </div>
       <Button look="primary" size="lg" onClick={() => void copyText(link).then(setCopied)}>
         {copied ? <Check size={20} aria-hidden /> : <Copy size={19} aria-hidden />}<span role="status">{t(copied ? 'copied' : copied === false ? 'locCopyFail' : 'copyLink')}</span>

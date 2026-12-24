@@ -1,7 +1,7 @@
-import type { Metadata } from 'next';
 import { ReplaysScreen } from '@/components/replay/ReplaysScreen';
+import { pageMeta } from '@/lib/pages';
 
-export const metadata: Metadata = { title: 'Replays' };
+export const metadata = pageMeta('/replays');
 export default function Page() {
   return <ReplaysScreen />;
 }

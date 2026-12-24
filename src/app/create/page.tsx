@@ -1,7 +1,7 @@
-import type { Metadata } from 'next';
 import { CreateScreen } from '@/components/onboarding/CreateScreen';
+import { pageMeta } from '@/lib/pages';
 
-export const metadata: Metadata = { title: 'יצירת משחק' };
+export const metadata = pageMeta('/create');
 export default function Page() {
   return <CreateScreen />;
 }

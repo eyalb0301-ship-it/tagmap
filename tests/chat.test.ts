@@ -8,7 +8,7 @@ let id: string;
 beforeEach(async () => {
   store = new MemoryStore();
   for (const u of ['a', 'b', 'x']) await store.updateProfile(u, { nickname: `N-${u}`, ageVerified: true });
-  const v = await createLobby(store, 'a', { lat: 32.1, lng: 34.8 });
+  const v = await createLobby(store, 'a', { center: { lat: 32.1, lng: 34.8 } });
   id = v.id;
   await joinLobby(store, 'b', v.code);
 });

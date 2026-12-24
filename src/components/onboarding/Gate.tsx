@@ -102,7 +102,7 @@ function Nick({ back, onDone }: { back: string | (() => void); onDone: (n: strin
       >
         <label htmlFor="nick" className="px-1 font-medium">{t('nickLabel')}</label>
         <input id="nick" autoFocus autoComplete="nickname" maxLength={20} value={value} onChange={(e) => { setValue(e.target.value); setBad(false); }} aria-invalid={bad} aria-describedby="nick-help" className={FIELD} />
-        <p id="nick-help" role={bad ? 'alert' : undefined} className={`px-1 text-[0.875rem] ${bad ? 'text-[#ff8076]' : 'text-secondary'}`}>{t(bad ? 'nickError' : 'nickHelp')}</p>
+        <p id="nick-help" role={bad ? 'alert' : undefined} className={`px-1 text-[0.9375rem] ${bad ? 'text-[#ff8076]' : 'text-secondary'}`}>{t(bad ? 'nickError' : 'nickHelp')}</p>
         <Button type="submit" look="primary" size="lg" className="mt-auto">{t('continue')}</Button>
       </form>
     </Screen>
@@ -125,7 +125,7 @@ function Age({ back, busy, onDone }: { back: string | (() => void); busy: boolea
   const months = useMemo(() => Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleString(lang, { month: 'long' })), [lang]);
   const year = new Date().getFullYear();
   const select = (k: 'day' | 'month' | 'year', label: Key, opts: [string, string][]) => (
-    <label className="grid gap-1.5 text-[0.8125rem] text-secondary">
+    <label className="grid gap-1.5 text-[0.875rem] text-secondary">
       {t(label)}
       <select value={d[k]} onChange={(e) => { setD({ ...d, [k]: e.target.value }); setBad(false); }} aria-invalid={bad} className={`${FIELD} appearance-none px-3 text-center`}>
         <option value="" disabled>—</option>
@@ -159,7 +159,7 @@ function Age({ back, busy, onDone }: { back: string | (() => void); busy: boolea
             {select('month', 'dobMonth', months.map((m, i) => [pad(i + 1), m]))}
             {select('year', 'dobYear', Array.from({ length: 100 }, (_, i) => [String(year - i), String(year - i)]))}
           </div>
-          {bad && <p id="dob-bad" role="alert" className="mt-2 px-1 text-[0.875rem] text-[#ff8076]">{t('dobError')}</p>}
+          {bad && <p id="dob-bad" role="alert" className="mt-2 px-1 text-[0.9375rem] text-[#ff8076]">{t('dobError')}</p>}
         </fieldset>
         <Button type="submit" look="primary" size="lg" disabled={busy} className="mt-auto">{t('continue')}</Button>
       </form>
@@ -201,7 +201,7 @@ function Safety({ back, busy, onDone }: { back: string | (() => void); busy: boo
         })}
       </div>
       <div className="mt-auto grid gap-2.5">
-        {!all && <p className="text-center text-[0.875rem] text-secondary">{t('selectAll')}</p>}
+        {!all && <p className="text-center text-[0.9375rem] text-secondary">{t('selectAll')}</p>}
         <Button look="primary" size="lg" disabled={!all || busy} onClick={onDone}>{busy ? t('loading') : t('safetyCta')}</Button>
       </div>
     </Screen>

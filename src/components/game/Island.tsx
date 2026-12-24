@@ -24,13 +24,13 @@ export function Island({ v, clock, alert }: { v: PlayerView; clock: () => number
   return (
     <motion.div layout transition={spring} style={{ borderRadius: 26 }} className="glass-strong pointer-events-auto w-fit max-w-[min(23rem,100%)] overflow-hidden">
       <motion.div layout="position" transition={spring} className="flex h-[3.25rem] items-center justify-center gap-3.5 px-5">
-        <span className="flex items-center gap-1.5 text-[0.8125rem] font-semibold whitespace-nowrap text-primary">
+        <span className="flex items-center gap-1.5 text-[0.875rem] font-semibold whitespace-nowrap text-primary">
           <span className={`size-2 rounded-full ${DOT[p.tone]}`} />
           {t(p.key)}
           {missionLeft !== null && <span className="num text-mission">{fmt(missionLeft)}</span>}
         </span>
         <time role="timer" dir="ltr" className={`num text-[1.625rem] leading-none font-bold tracking-tight ${low ? 'text-seeker' : ''}`}>{fmt(until - now)}</time>
-        <span className="flex items-baseline gap-1 text-[0.8125rem] font-semibold whitespace-nowrap text-secondary">
+        <span className="flex items-baseline gap-1 text-[0.875rem] font-semibold whitespace-nowrap text-secondary">
           {t('hidersLeft')}
           <span className="num text-[1.0625rem] font-bold text-hider">{v.hidersLeft}</span>
         </span>

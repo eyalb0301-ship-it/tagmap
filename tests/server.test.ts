@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
-import { configSchema, destination, type PlayerView } from '@/engine';
+import { configIssue, configSchema, destination, LIMITS, villageConfig, type PlayerView } from '@/engine';
 import { ageOn, minAgeFor } from '@/lib/age';
 import { MemoryStore } from '@/server/memoryStore';
 import { createLobby, deleteAccount, joinLobby, perform, sync } from '@/server/service';
@@ -14,7 +14,7 @@ const user = async (id: string) => {
 let v: PlayerView;
 beforeEach(async () => {
   store = new MemoryStore();
-  v = await createLobby(store, await user('a'), C);
+  v = await createLobby(store, await user('a'), { center: C });
   for (const id of ['b', 'c', 'd']) await joinLobby(store, await user(id), v.code);
 });
 
@@ -78,9 +78,31 @@ test('statistics follow consent; leaving early keeps you in the replay; deletion
 
 test('a host in Ganei Tal gets the whole village; elsewhere it is a circle', async () => {
   await user('host');
-  const here = await createLobby(store, 'host', { lat: 31.789, lng: 34.792 });
+  const here = await createLobby(store, 'host', { center: { lat: 31.789, lng: 34.792 } });
   expect(here.config.outline?.length).toBeGreaterThan(30);
   expect(configSchema.parse(here.config).outline).toEqual(here.config.outline);
   expect((await createLobby(store, 'host')).config.outline).toBeDefined();
-  expect((await createLobby(store, 'host', { lat: 32.1, lng: 34.8 })).config.outline).toBeUndefined();
+  expect((await createLobby(store, 'host', { center: { lat: 32.1, lng: 34.8 } })).config.outline).toBeUndefined();
+});
+
+test('a game starts with exactly the settings the host chose', async () => {
+  const config = { ...villageConfig(), presetName: 'custom', durationS: 50 * 60, headStartS: 90, missionsEnabled: false, maxPlayers: 4, freezeRangeM: 35 };
+  const g = await createLobby(store, await user('host'), { config, role: 'seeker' });
+  expect(g.config).toEqual(config);
+  expect(g.players[0].role).toBe('seeker');
+  // The host already seeks, so the first friend hides.
+  await joinLobby(store, await user('f1'), g.code);
+  const r = (await perform(store, g.id, 'host', { type: 'start' }))!;
+  expect(r.players.map((p) => p.role)).toEqual(['seeker', 'hider']);
+  // The head start comes on top of the round length.
+  expect([r.huntStartsAt! - r.startedAt!, r.endsAt! - r.huntStartsAt!]).toEqual([90_000, 3_000_000]);
+});
+
+test('settings that cannot work are refused', () => {
+  const c = villageConfig();
+  expect(configIssue(c)).toBeNull();
+  expect(configIssue({ ...c, durationS: LIMITS.durationS[1] + 1 })).toBe('invalid');
+  expect(configIssue({ ...c, headStartS: 5 })).toBe('invalid');
+  expect(configIssue({ ...c, shrinkingEnabled: true, shrinkIntervalS: 900, durationS: 600 })).toBe('shrink_late');
+  expect(configIssue({ ...c, shrinkingEnabled: false, shrinkIntervalS: 900, durationS: 600 })).toBeNull();
 });

@@ -67,7 +67,7 @@ export const ChatSheet = memo(function ChatSheet({ open, onClose, chat, me, cloc
       }
       footer={
         <>
-          <p role="alert" className={error ? 'px-5 pt-2.5 text-[0.875rem] font-medium text-warning' : ''}>{error && t(errorKey(error))}</p>
+          <p role="alert" className={error ? 'px-5 pt-2.5 text-[0.9375rem] font-medium text-warning' : ''}>{error && t(errorKey(error))}</p>
           <div role="group" aria-label={t('chatQuick')} className="scroll-quiet flex gap-2 overflow-x-auto px-4 pt-2.5">
             {QUICK.map((q) => (
               <button
@@ -93,7 +93,7 @@ export const ChatSheet = memo(function ChatSheet({ open, onClose, chat, me, cloc
                 value={text} onChange={(e) => setText(e.target.value)} maxLength={CHAT_MAX} dir="auto" aria-label={t('chatWrite')} placeholder={t('chatWrite')}
                 autoComplete="off" enterKeyHint="send" className={`min-h-12 w-full rounded-full border border-hairline bg-control ps-4 text-base placeholder:text-secondary ${text.length > CHAT_MAX - 40 ? 'pe-12' : 'pe-4'}`}
               />
-              {text.length > CHAT_MAX - 40 && <span aria-hidden className="num absolute inset-y-0 end-4 grid place-items-center text-[0.8125rem] text-secondary">{CHAT_MAX - text.length}</span>}
+              {text.length > CHAT_MAX - 40 && <span aria-hidden className="num absolute inset-y-0 end-4 grid place-items-center text-[0.875rem] text-secondary">{CHAT_MAX - text.length}</span>}
             </span>
             <button type="submit" aria-label={t('chatSend')} title={t('chatSend')} onMouseDown={stay} aria-disabled={!ready || busy} className="grid size-12 shrink-0 place-items-center rounded-full bg-primary text-ink active:opacity-80 aria-disabled:opacity-40">
               <SendHorizontal size={20} className="rtl:-scale-x-100" aria-hidden />
@@ -148,7 +148,7 @@ const List = memo(function List({ chat, me }: { chat: ChatNote[]; me: string }) 
       <div role="log" aria-live="polite" aria-label={t('chat')}>
       <ol className="flex flex-col">
         {chat.map((m, i) => {
-          if (m.kind === 'system') return <li key={m.id} className="my-2 text-center text-[0.8125rem] text-secondary">{notice(m, t)}</li>;
+          if (m.kind === 'system') return <li key={m.id} className="my-2 text-center text-[0.875rem] text-secondary">{notice(m, t)}</li>;
           const prev = chat[i - 1];
           const mine = m.userId === me;
           const first = !prev || prev.kind === 'system' || prev.userId !== m.userId || prev.role !== m.role;
@@ -156,14 +156,14 @@ const List = memo(function List({ chat, me }: { chat: ChatNote[]; me: string }) 
           return (
             <li key={m.id} className={`flex max-w-[84%] flex-col ${mine ? 'items-end self-end' : 'items-start self-start'} ${first ? 'mt-2.5' : 'mt-1'}`}>
               {first && (
-                <span className={`mb-1 flex max-w-full items-center gap-1.5 px-1 text-[0.8125rem] font-semibold ${m.role === 'hider' ? 'text-hider' : 'text-[#ff8076]'}`}>
+                <span className={`mb-1 flex max-w-full items-center gap-1.5 px-1 text-[0.875rem] font-semibold ${m.role === 'hider' ? 'text-hider' : 'text-[#ff8076]'}`}>
                   <Icon size={13} className="shrink-0" role="img" aria-label={t(m.role)} />
                   <bdi className="truncate">{mine ? t('you') : m.name}</bdi>
                 </span>
               )}
               <span className={`flex max-w-full flex-wrap items-baseline justify-end gap-x-2.5 rounded-[1.125rem] px-3.5 py-2 ${mine ? 'rounded-ee-md bg-primary text-ink' : 'rounded-es-md bg-control'}`}>
                 <span dir="auto" className="min-w-0 flex-1 basis-auto [overflow-wrap:anywhere]">{m.kind === 'quick' ? t(`quick_${m.quick}`) : m.text}</span>
-                <time dateTime={new Date(m.at).toISOString()} dir="ltr" className={`num text-[0.75rem] ${mine ? 'text-ink/65' : 'text-secondary'}`}>{time.format(m.at)}</time>
+                <time dateTime={new Date(m.at).toISOString()} dir="ltr" className={`num text-[0.8125rem] ${mine ? 'text-ink/65' : 'text-secondary'}`}>{time.format(m.at)}</time>
               </span>
             </li>
           );

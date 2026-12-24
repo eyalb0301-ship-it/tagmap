@@ -168,6 +168,9 @@ export function defaultConfig(center: LatLng = DEFAULT_CENTER, preset: PresetId 
   return { ...PRESETS[preset], presetName: preset, center, zones: [], maxPlayers: 10 };
 }
 
+/** What a new game starts from: the whole village, with the regular rules. */
+export const villageConfig = (): GameConfig => ({ ...defaultConfig(DEFAULT_CENTER, 'standard'), ...GANEI_TAL });
+
 const latLng = z.object({ lat: z.number().min(-85).max(85), lng: z.number().min(-180).max(180) });
 const int = ([lo, hi]: readonly [number, number]) => z.number().int().min(lo).max(hi);
 const zoneBase = { id: z.string().max(40), label: z.string().trim().max(40) };
@@ -192,6 +195,10 @@ export const configSchema = z.object({
   freezeRangeM: int(LIMITS.freezeRangeM),
   zones: z.array(zoneSchema).max(12),
 });
+
+/** Settings that are each allowed but do not work together, or null. */
+export const configIssue = (c: GameConfig): 'shrink_late' | 'invalid' | null =>
+  !configSchema.safeParse(c).success ? 'invalid' : c.shrinkingEnabled && c.shrinkIntervalS >= c.durationS ? 'shrink_late' : null;
 
 export const nicknameSchema = z.string().trim().min(2).max(20).regex(/^[^<>]*$/);
 

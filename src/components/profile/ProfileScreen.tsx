@@ -1,6 +1,6 @@
 'use client';
 
-import { Footprints, LogOut, Pencil, ShieldCheck, Video } from 'lucide-react';
+import { ChartNoAxesColumn, LogOut, Pencil } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { nicknameSchema } from '@/engine';
 import { errorKey, formatDistance, useT } from '@/i18n';
@@ -9,7 +9,8 @@ import { useProfile } from '@/lib/useProfile';
 import { useSession } from '@/store/session';
 import { toast } from '@/store/toasts';
 import { Button, ButtonLink } from '../ui/Button';
-import { Group, RowButton, RowLink, Skeleton } from '../ui/controls';
+import { Group, RowButton, Skeleton } from '../ui/controls';
+import { EmptyState } from '../ui/EmptyState';
 import { Screen } from '../ui/Screen';
 import { Sheet } from '../ui/Sheet';
 
@@ -25,12 +26,12 @@ export function ProfileScreen() {
   const nick = p?.nickname || session.nickname || t('guest');
 
   return (
-    <Screen title={t('profile')}>
+    <Screen title={t('profile')} back="/settings">
       <section className="card flex items-center gap-4 p-4">
         <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-full bg-hider-glow text-[1.75rem] font-bold text-hider">{[...nick][0]}</span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-[1.375rem] font-bold">{nick}</p>
-          <p className="text-[0.875rem] text-secondary">{t(p && !p.isGuest ? 'linked' : 'guest')}</p>
+          <p className="text-[0.9375rem] text-secondary">{t(p && !p.isGuest ? 'linked' : 'guest')}</p>
         </div>
         <button type="button" aria-label={t('nickLabel')} onClick={() => { setName(session.nickname); setBad(false); setEdit(true); }} className="grid size-11 place-items-center rounded-full bg-control"><Pencil size={18} /></button>
       </section>
@@ -44,25 +45,20 @@ export function ProfileScreen() {
           {p && <ButtonLink href="/settings/privacy" size="sm" className="justify-self-start">{t('privacy')}</ButtonLink>}
         </section>
       )}
-      {p && (p.optInStats || p.totalGames > 0) && (
+      {p?.optInStats && p.totalGames === 0 && <EmptyState icon={ChartNoAxesColumn} title={t('statsEmptyTitle')} body={t('statsEmptyBody')}><ButtonLink href="/" look="primary">{t('startGame')}</ButtonLink></EmptyState>}
+      {p && p.totalGames > 0 && (
         <dl className="grid grid-cols-2 gap-2.5">
           {([
             ['statsGames', p.totalGames], ['distance', formatDistance(t, p.totalDistanceM)], ['statsSteps', p.estimatedSteps.toLocaleString('en-US')],
             ['catches', p.catches], ['statsHider', hm(p.timeHiderS)], ['statsSeeker', hm(p.timeSeekerS)], ['missionsDone', p.missions], ['powerupsUsed', p.powerupsUsed],
           ] as const).map(([k, v]) => (
             <div key={k} className="card flex flex-col-reverse justify-end p-4">
-              <dt className="text-[0.875rem] text-secondary">{t(k)}</dt>
+              <dt className="text-[0.9375rem] text-secondary">{t(k)}</dt>
               <dd className="num text-[1.625rem] font-bold">{v}</dd>
             </div>
           ))}
         </dl>
       )}
-
-      <Group>
-        <RowLink href="/replays" icon={<Video size={18} aria-hidden />} title={t('replays')} />
-        <RowLink href="/journey" icon={<Footprints size={18} aria-hidden />} title={t('journey')} />
-        <RowLink href="/settings/privacy" icon={<ShieldCheck size={18} aria-hidden />} title={t('privacy')} />
-      </Group>
 
       <Account linked={!!p && !p.isGuest} />
 
@@ -79,7 +75,7 @@ export function ProfileScreen() {
           }}
         >
           <input aria-label={t('nickLabel')} aria-invalid={bad} aria-describedby="nh" maxLength={20} value={name} onChange={(e) => { setName(e.target.value); setBad(false); }} className="min-h-13 rounded-2xl border border-hairline bg-control px-4 text-[1.0625rem]" />
-          <p id="nh" className={`text-[0.875rem] ${bad ? 'text-[#ff8076]' : 'text-secondary'}`}>{t(bad ? 'nickError' : 'nickHelp')}</p>
+          <p id="nh" className={`text-[0.9375rem] ${bad ? 'text-[#ff8076]' : 'text-secondary'}`}>{t(bad ? 'nickError' : 'nickHelp')}</p>
           <Button type="submit" look="primary" size="lg">{t('save')}</Button>
         </form>
       </Sheet>
@@ -92,7 +88,7 @@ function Account({ linked }: { linked: boolean }) {
   const [mode, setMode] = useState<'supabase' | 'local' | null>(null);
   useEffect(() => void serverInfo().then((i) => setMode(i.mode), () => {}), []);
   if (!mode) return null;
-  if (mode === 'local') return <p className="px-4 text-[0.875rem] text-secondary">{t('linkLocal')}</p>;
+  if (mode === 'local') return <p className="px-4 text-[0.9375rem] text-secondary">{t('linkLocal')}</p>;
   if (linked) {
     return <Group><RowButton icon={<LogOut size={18} />} title={t('signOut')} onClick={() => void forgetSession().then(() => { useSession.getState().wipe(); location.assign('/'); })} /></Group>;
   }
