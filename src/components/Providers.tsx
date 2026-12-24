@@ -11,6 +11,7 @@ export function Providers({ children }: { children: ReactNode }) {
   const lang = useSettings((s) => s.lang);
   useEffect(() => {
     void useSettings.persist.rehydrate();
+    if (!useSettings.getState().since) useSettings.getState().set({ since: Date.now() });
     void useSession.persist.rehydrate();
     addEventListener('pointerdown', unlockAudio);
     addEventListener('keydown', unlockAudio);

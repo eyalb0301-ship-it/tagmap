@@ -11,6 +11,10 @@ interface Settings {
   newsReminder: boolean;
   newsRead: string[];
   installDismissed: boolean;
+  /** Has been in a game. The install card waits for this. */
+  played: boolean;
+  /** First visit, in ms. Older news never raises the badge. */
+  since: number;
   set: (p: Partial<Omit<Settings, 'set'>>) => void;
 }
 
@@ -18,7 +22,7 @@ interface Settings {
 export const useSettings = create<Settings>()(
   persist(
     (set) => ({
-      lang: 'he', sound: true, vibration: true, newsReminder: false, newsRead: [], installDismissed: false,
+      lang: 'he', sound: true, vibration: true, newsReminder: false, newsRead: [], installDismissed: false, played: false, since: 0,
       set: (p) => set(p),
     }),
     { name: SETTINGS_KEY, skipHydration: true, partialize: ({ set: _, ...s }) => s },

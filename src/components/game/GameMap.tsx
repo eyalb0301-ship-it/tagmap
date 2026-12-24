@@ -35,9 +35,8 @@ export function useMap(center: LatLng, zoom?: number) {
 /** Licence credit for the map data. Must stay visible wherever a map is. */
 export const MapCredit = ({ className = '' }: { className?: string }) => (
   <p dir="ltr" className={`text-[0.625rem] leading-tight text-secondary [text-shadow:0_0_4px_#000,0_0_2px_#000] ${className}`}>
-    <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>
-    <br />
-    <a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap · OpenMapTiles</a>
+    <a className="flex h-6 w-fit items-center" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>
+    <a className="flex h-6 w-fit items-center" href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap · OpenMapTiles</a>
   </p>
 );
 

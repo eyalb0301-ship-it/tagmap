@@ -8,6 +8,7 @@ import { press } from './motion';
 const LOOK = {
   primary: 'bg-primary text-ink font-semibold',
   glass: 'glass text-primary font-semibold',
+  outline: 'border-[1.5px] border-white/35 text-primary font-semibold',
   control: 'bg-control text-primary font-medium',
   seeker: 'bg-seeker text-ink font-semibold',
   hider: 'bg-hider text-ink font-semibold',

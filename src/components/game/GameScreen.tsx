@@ -5,10 +5,11 @@ import { Check, FlaskConical, LocateFixed, Pause, Play, WifiOff } from 'lucide-r
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { tuningFor, type GameAction, type LatLng, type PlayerPowerup } from '@/engine';
 import { clock as fmt, errorKey, useT } from '@/i18n';
-import { useClock, useWakeLock } from '@/lib/hooks';
+import { useClock, useLowBattery, useWakeLock } from '@/lib/hooks';
 import type { MapController } from '@/lib/map/controller';
 import { buzz, sfx } from '@/lib/sound';
 import { Button, IconButton } from '../ui/Button';
+import { GpsMeter } from '../ui/GpsMeter';
 import { spring } from '../ui/motion';
 import { Confirm, Sheet } from '../ui/Sheet';
 import { LabSheet } from '../demo/LabSheet';
@@ -31,6 +32,14 @@ export function GameScreen({ src }: { src: GameSource }) {
   useWakeLock(live);
   useCountdownTicks(v, now);
   const passing = useEventFeed(v, t);
+  const battery = useLowBattery();
+  const [batterySeen, setBatterySeen] = useState(false);
+  const warnBattery = live && !demo && battery !== null && !batterySeen;
+  useEffect(() => {
+    if (!warnBattery) return;
+    const id = setTimeout(() => setBatterySeen(true), 7000);
+    return () => clearTimeout(id);
+  }, [warnBattery]);
 
   const [ctl, setCtl] = useState<MapController | null>(null);
   const [follow, setFollow] = useState(true);
@@ -90,8 +99,9 @@ export function GameScreen({ src }: { src: GameSource }) {
     : gps && gps.status !== 'ok' && gps.status !== 'idle' ? { key: 'gps', tone: 'orange', title: t(`gps_${gps.status}`, { n: gps.accuracy }), urgent: gps.status === 'denied' }
     : null;
   const ongoing = currentAlert(v, now, t);
+  const batteryAlert: IslandAlert | null = warnBattery ? { key: 'battery', tone: 'orange', title: t('batteryLow', { n: battery }), body: t('batteryLowBody') } : null;
   const aimAlert: IslandAlert | null = aiming && { key: 'aim', tone: 'orange', title: t('aimHint', { n: flareRangeM }), urgent: true };
-  const alert = error ?? aimAlert ?? (ongoing?.urgent ? ongoing : null) ?? (gpsAlert?.urgent ? gpsAlert : null) ?? passing ?? ongoing ?? gpsAlert;
+  const alert = error ?? aimAlert ?? (ongoing?.urgent ? ongoing : null) ?? (gpsAlert?.urgent ? gpsAlert : null) ?? passing ?? (gps?.status === 'lost' ? gpsAlert : null) ?? batteryAlert ?? ongoing ?? gpsAlert;
 
   const m = v.mission;
   const missionTag = m ? fmt(m.status === 'holding' ? m.startedHoldingAt! + m.holdS * 1000 - now : m.deadlineAt - now) : undefined;
@@ -119,6 +129,7 @@ export function GameScreen({ src }: { src: GameSource }) {
       <h1 className="sr-only">TagMap</h1>
       <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center gap-2 px-safe pt-safe">
         <Island v={v} now={now} alert={alert} />
+        {gps && (gps.status === 'ok' || gps.status === 'weak') && <div className="glass rounded-full px-3.5 py-1.5 text-[0.8125rem]"><GpsMeter accuracy={gps.accuracy} /></div>}
         {mapOffline && <p className="glass flex items-center gap-2 rounded-full px-4 py-1.5 text-[0.8125rem] text-secondary"><WifiOff size={14} aria-hidden />{t('mapOffline')}</p>}
       </div>
 

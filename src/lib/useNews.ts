@@ -21,10 +21,10 @@ export function useNews() {
 
 export function useUnread() {
   const items = useNews();
-  const { newsRead, newsReminder, lang } = useSettings();
+  const { newsRead, newsReminder, lang, since } = useSettings();
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
-  const unread = items.filter((n) => !newsRead.includes(n.id));
+  const unread = since ? items.filter((n) => n.publishedAt > since && !newsRead.includes(n.id)) : [];
   const first = unread[0];
   useEffect(() => {
     // Local reminder: raised by this device when the app opens, at most once per item.

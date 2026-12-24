@@ -1,17 +1,19 @@
 'use client';
 
-import { Copy, Crown, Map as MapIcon, MapPin, QrCode, Satellite, Share2, Shuffle, SunMedium, Trash2, UserMinus } from 'lucide-react';
+import { BatteryLow, Copy, Crown, Map as MapIcon, MapPin, QrCode, Satellite, Share2, Shuffle, SunMedium, Trash2, UserMinus } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useRef, useState } from 'react';
 import { LIMITS, PRESETS, suggestedSeekers, type GameAction, type GameConfig, type PresetId, type Role } from '@/engine';
 import { errorKey, formatDistance, useT } from '@/i18n';
 import { api } from '@/lib/api';
 import type { HostPreset } from '@/lib/contracts';
-import { useGps } from '@/lib/hooks';
+import { useGps, useLowBattery } from '@/lib/hooks';
+import { copyText } from '@/lib/share';
 import { toast } from '@/store/toasts';
 import type { GameSource } from '../game/types';
 import { Button } from '../ui/Button';
 import { Group, Row, RowButton, RowDuration, RowSlider, RowSwitch, Segmented } from '../ui/controls';
+import { GpsMeter } from '../ui/GpsMeter';
 import { LocationPrompt, openLocationPrompt, useLocationAccess } from '../ui/LocationPrompt';
 import { Screen } from '../ui/Screen';
 import { Confirm, Sheet } from '../ui/Sheet';
@@ -55,6 +57,10 @@ export function Lobby({ src }: { src: GameSource }) {
   if (editing) return <AreaEditor config={c} onCancel={() => setEditing(false)} onDone={(x) => { setDraft(x); setEditing(false); }} />;
 
   const link = typeof location === 'undefined' ? '' : `${location.origin}/j/${v.code}`;
+  const copy = async () => {
+    if (await copyText(link)) toast(t('copied'), 'good');
+    else setQr(true);
+  };
   const share = async () => {
     const text = t('inviteText', { code: v.code });
     try {
@@ -62,17 +68,21 @@ export function Lobby({ src }: { src: GameSource }) {
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
     }
-    await navigator.clipboard?.writeText(`${text}\n${link}`).then(() => toast(t('copied'), 'good'), () => setQr(true));
+    await copy();
   };
   const n = { hider: v.players.filter((p) => p.role === 'hider').length, seeker: v.players.filter((p) => p.role === 'seeker').length };
   const ready = n.hider > 0 && n.seeker > 0;
 
   return (
-    <Screen title={t('lobbyTitle')} back={() => setLeaving(true)} aside={<Button size="sm" look="glass" onClick={() => setQr(true)}><QrCode size={18} aria-hidden />{t('showQr')}</Button>}>
+    <Screen title={t('lobbyTitle')} back={() => setLeaving(true)}>
       <section className="card p-5 text-center">
         <p className="text-[0.875rem] text-secondary">{t('codeLabel')}</p>
-        <button type="button" onClick={share} dir="ltr" aria-label={`${v.code}. ${t('shareInvite')}`} className="num my-1 text-[2.875rem] leading-tight font-bold tracking-[0.16em] ps-[0.16em]">{v.code}</button>
+        <button type="button" onClick={copy} dir="ltr" aria-label={`${v.code}. ${t('copyLink')}`} className="num my-1 text-[2.875rem] leading-tight font-bold tracking-[0.16em] ps-[0.16em]">{v.code}</button>
         <Button look="primary" className="mt-2 w-full" onClick={share}><Share2 size={19} aria-hidden />{t('shareInvite')}</Button>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <Button className="px-3! text-[0.9375rem]! whitespace-nowrap" onClick={copy}><Copy size={18} aria-hidden />{t('copyLink')}</Button>
+          <Button className="px-3! text-[0.9375rem]! whitespace-nowrap" onClick={() => setQr(true)}><QrCode size={18} aria-hidden />{t('showQr')}</Button>
+        </div>
       </section>
 
       <Group
@@ -144,10 +154,10 @@ export function Lobby({ src }: { src: GameSource }) {
         <div className="grid justify-items-center gap-4 py-4">
           <div className="rounded-[1.75rem] bg-white p-5"><QRCodeSVG value={link} size={232} level="M" title={link} /></div>
           <p dir="ltr" className="num text-[2rem] font-bold tracking-[0.16em]">{v.code}</p>
-          <Button className="w-full" onClick={() => void navigator.clipboard?.writeText(link).then(() => toast(t('copied'), 'good'))}><Copy size={18} aria-hidden /><span dir="ltr" className="truncate text-[0.875rem]">{link}</span></Button>
+          <Button className="w-full" onClick={copy}><Copy size={18} aria-hidden /><span dir="ltr" className="truncate text-[0.875rem]">{link}</span></Button>
         </div>
       </Sheet>
-      <LocationPrompt insist />
+      <LocationPrompt auto />
       <Confirm open={leaving} onClose={() => setLeaving(false)} title={t('leave')} body={t('leaveConfirm')} action={t('leave')} onConfirm={src.leave} />
       <Confirm open={!!kick} onClose={() => setKick(null)} title={t('kick', { name: kick?.nickname ?? '' })} action={t('kick', { name: kick?.nickname ?? '' })} onConfirm={() => kick && void run({ type: 'kick', userId: kick.id })} />
     </Screen>
@@ -212,13 +222,14 @@ function GpsCard() {
   const access = useLocationAccess((s) => s.access);
   // Once allowed, the check runs by itself.
   const { status, accuracy } = useGps(test || access === 'granted');
-  const text = status === 'idle' ? null : status === 'ok' ? t('gpsReady', { n: accuracy }) : t(`gps_${status}`, { n: accuracy });
+  const battery = useLowBattery();
   return (
     <section className="card grid gap-3 p-4">
       <h2 className="flex items-center gap-2 text-base font-semibold tracking-normal"><SunMedium size={20} className="text-warning" aria-hidden />{t('gpsNoticeTitle')}</h2>
       <p className="text-[0.9375rem] text-secondary">{t('gpsNotice')}</p>
-      {text
-        ? <p role="status" className={`flex items-center gap-2 font-medium ${status === 'ok' ? 'text-success' : 'text-warning'}`}><Satellite size={18} aria-hidden />{text}</p>
+      {battery !== null && <p role="status" className="flex items-center gap-2 font-medium text-warning"><BatteryLow size={18} className="shrink-0" aria-hidden />{t('batteryLow', { n: battery })}</p>}
+      {status !== 'idle'
+        ? <div role="status">{status === 'ok' || status === 'weak' ? <GpsMeter accuracy={accuracy} detail /> : <p className="flex items-center gap-2 font-medium text-warning"><Satellite size={18} className="shrink-0" aria-hidden />{t(`gps_${status}`)}</p>}</div>
         : <Button size="sm" onClick={() => setTest(true)}><Satellite size={18} aria-hidden />{t('gpsCheck')}</Button>}
       {status === 'denied' && <Button size="sm" onClick={openLocationPrompt}><MapPin size={18} aria-hidden />{t('locAllow')}</Button>}
     </section>

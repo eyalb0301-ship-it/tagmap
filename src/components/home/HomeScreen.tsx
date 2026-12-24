@@ -1,16 +1,17 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { CircleUserRound, GraduationCap, Inbox, Play, Settings, type LucideIcon } from 'lucide-react';
+import { CircleUserRound, GraduationCap, Inbox, Play, Plus, Settings, Users, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
+import { useState } from 'react';
 import { useT, type Lang } from '@/i18n';
 import { useUnread } from '@/lib/useNews';
 import { useSession } from '@/store/session';
 import { useSettings } from '@/store/settings';
-import { ButtonLink } from '../ui/Button';
+import { Button, ButtonLink } from '../ui/Button';
 import { Segmented } from '../ui/controls';
-import { LocationPrompt } from '../ui/LocationPrompt';
 import { press, spring } from '../ui/motion';
+import { HowItWorks } from './HowItWorks';
 import { InstallCard } from './InstallCard';
 
 /** Set by scripts/vercel-build.mjs to a short reason when there is no working database, so no games. */
@@ -23,6 +24,7 @@ export function HomeScreen() {
   const set = useSettings((s) => s.set);
   const lastLobby = useSession((s) => s.lastLobby);
   const unread = useUnread();
+  const [how, setHow] = useState(false);
   const tiles: [string, string, LucideIcon, string][] = [
     ['/tutorial', t('tutorialShort'), GraduationCap, 'text-mission'],
     ['/profile', t('profile'), CircleUserRound, 'text-primary'],
@@ -48,7 +50,7 @@ export function HomeScreen() {
           className="size-42 rounded-[2.375rem] shadow-[0_0_0_1px_rgba(255,255,255,.1),0_24px_60px_rgba(0,0,0,.6)]"
         />
         <h1 className="mt-7 text-[3rem] leading-none font-bold" dir="ltr">TagMap</h1>
-        <p className="mt-3 text-[1.0625rem] text-secondary">{t('tagline')}</p>
+        <p className="mt-3 max-w-72 text-[1.125rem] text-balance text-secondary">{t('pitch')}</p>
       </div>
 
       <div className="grid gap-3">
@@ -60,13 +62,14 @@ export function HomeScreen() {
           </>
         ) : (
           <>
-            <ButtonLink href="/create" look="primary" size="lg">{t('createGame')}</ButtonLink>
-            <ButtonLink href="/join" look="glass" size="lg">{t('joinGame')}</ButtonLink>
+            <ButtonLink href="/create" look="primary" size="lg" className="min-h-16 text-[1.1875rem] font-bold shadow-[0_8px_32px_rgba(245,247,250,.16)]"><Plus size={22} strokeWidth={2.6} aria-hidden />{t('createGame')}</ButtonLink>
+            <ButtonLink href="/join" look="outline" size="lg"><Users size={20} aria-hidden />{t('joinGame')}</ButtonLink>
+            <Button look="plain" onClick={() => setHow(true)}>{t('howCta')}</Button>
           </>
         )}
-        <nav aria-label={t('menu')} className="mt-3 grid grid-cols-3 gap-2">
+        <nav aria-label={t('menu')} className="grid grid-cols-3 gap-2">
           {tiles.map(([href, label, Icon, color]) => (
-            <MotionLink key={href} href={href} {...press} className="flex flex-col items-center gap-1.5 rounded-2xl py-1 text-[0.8125rem] font-medium">
+            <MotionLink key={href} href={href} aria-label={label} {...press} className="flex flex-col items-center gap-1.5 rounded-2xl py-1 text-[0.8125rem] font-medium">
               <span className="grid size-14 place-items-center rounded-[1.125rem] border border-divider bg-elevated shadow-[inset_0_1px_0_rgba(255,255,255,.08)]"><Icon size={24} strokeWidth={1.9} className={color} aria-hidden /></span>
               {label}
             </MotionLink>
@@ -74,7 +77,7 @@ export function HomeScreen() {
         </nav>
         <InstallCard />
       </div>
-      {!NO_DATABASE && <LocationPrompt />}
+      <HowItWorks open={how} onClose={() => setHow(false)} />
     </main>
   );
 }

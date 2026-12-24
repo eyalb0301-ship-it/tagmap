@@ -7,9 +7,10 @@ import { errorKey, useT, type Key } from '@/i18n';
 import { ageOn, COUNTRIES, minAgeFor } from '@/lib/age';
 import { api, ApiFailure } from '@/lib/api';
 import { isAgeBlocked, onSessionReady, useSession } from '@/store/session';
+import { useSettings } from '@/store/settings';
 import { toast } from '@/store/toasts';
 import { Button, ButtonLink } from '../ui/Button';
-import { LocationPrompt } from '../ui/LocationPrompt';
+import { ensureLocation, LocationPrompt } from '../ui/LocationPrompt';
 import { Screen } from '../ui/Screen';
 import { Skeleton } from '../ui/controls';
 
@@ -17,7 +18,6 @@ type Step = 'nick' | 'age' | 'safety';
 
 /** Nickname → age → safety, skipping what is already settled. Safety is asked before every match, on purpose. */
 export function Gate(p: { back: string | (() => void); onReady: () => Promise<void> }) {
-  // Invite links land here, not on the home screen. One instance, so it stays put between steps.
   return <><Steps {...p} /><LocationPrompt /></>;
 }
 
@@ -64,8 +64,10 @@ function Steps({ back, onReady }: { back: string | (() => void); onReady: () => 
       onDone={async () => {
         setBusy(true);
         try {
+          await ensureLocation();
           await api('PATCH', '/api/profile', { nickname: session.nickname });
           await onReady();
+          useSettings.getState().set({ played: true });
         } catch (e) {
           const code = (e as ApiFailure).code;
           if (code === 'age_required') {

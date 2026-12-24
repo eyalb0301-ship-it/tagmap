@@ -20,7 +20,7 @@ export function AreaPreview({ config }: { config: GameConfig }) {
   }, [ctl, config]);
   return (
     <div className="relative h-44">
-      <div ref={el} aria-hidden className="absolute inset-0 size-full bg-[#12151a] [&_canvas]:pointer-events-none" />
+      <div ref={el} aria-hidden inert className="absolute inset-0 size-full bg-[#12151a] [&_canvas]:pointer-events-none" />
       <MapCredit className="absolute start-3 bottom-2" />
     </div>
   );

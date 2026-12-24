@@ -29,6 +29,8 @@ function Panel({ onClose, title, note, children }: Props) {
     const d = ref.current!;
     // A real modal dialog, so focus is trapped and returned by the browser.
     if (!d.open) d.showModal();
+    // Start on the title, so it is read first and no button looks chosen.
+    d.querySelector('h2')?.focus();
     return () => d.close();
   }, []);
   return (
@@ -59,7 +61,7 @@ function Panel({ onClose, title, note, children }: Props) {
           <div className="mx-auto mb-3 h-[5px] w-9 rounded-full bg-white/25" />
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
-              <h2 id={id} className="text-[1.375rem] font-bold">{title}</h2>
+              <h2 id={id} tabIndex={-1} className="text-[1.375rem] font-bold outline-none">{title}</h2>
               {note && <p className="mt-1 text-[0.9375rem] text-secondary">{note}</p>}
             </div>
             <button type="button" onClick={onClose} onPointerDown={(e) => e.stopPropagation()} aria-label={t('close')} className="-me-1.5 -mt-1 grid size-11 shrink-0 place-items-center">
