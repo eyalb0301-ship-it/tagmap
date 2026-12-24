@@ -66,6 +66,8 @@ export class MapController {
   private ready = false;
   private queue: (() => void)[] = [];
   private raf = 0;
+  /** The camera is being moved by `frame` itself. That fires `moveend` too, which must not start another round. */
+  private stepping = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private last = 0;
   private tilesSeen = false;
@@ -81,6 +83,8 @@ export class MapController {
     this.map = new lib.Map({
       container: el, style: mapStyle(lang, font), center: [center.lng, center.lat], zoom, minZoom: 2, maxZoom: 19.5,
       // Credited by <MapCredit> instead, where it cannot collide with the floating controls.
+      // Fading street names would keep the map drawing for a third of a second after every small step.
+      fadeDuration: 0,
       attributionControl: false, dragRotate: false, pitchWithRotate: false, keyboard: false, maxPitch: 0,
     });
     this.map.touchZoomRotate.disableRotation();
@@ -346,7 +350,7 @@ export class MapController {
   };
 
   private wake = () => {
-    if (this.raf || this.timer) return;
+    if (this.raf || this.timer || this.stepping) return;
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.frame);
   };
@@ -379,7 +383,9 @@ export class MapController {
         if (d > 0.3) {
           furthest = Math.max(furthest, d);
           busy = true;
+          this.stepping = true;
           this.map.setCenter(d > 1500 ? [l.at.lng, l.at.lat] : [c.lng + (l.at.lng - c.lng) * k, c.lat + (l.at.lat - c.lat) * k]);
+          this.stepping = false;
         }
       }
     }
