@@ -12,12 +12,14 @@ interface Walk {
   day: { date: string; m: number };
   /** Distance already counted per recent round, so a refresh or a second visit adds only what is new. */
   rounds: { key: string; m: number }[];
+  /** Whether this player's distance is added to the shared journey. Null until the profile has been seen. */
+  joined: boolean | null;
   record: (key: string, m: number) => void;
   /** Catches up with the profile, for someone who also played on another phone. */
-  adopt: (p: { totalDistanceM: number; totalGames: number }) => void;
+  adopt: (p: { totalDistanceM: number; totalGames: number; optInCommunity: boolean }) => void;
   wipe: () => void;
 }
-const EMPTY = { totalM: 0, games: 0, day: { date: '', m: 0 }, rounds: [] };
+const EMPTY = { totalM: 0, games: 0, day: { date: '', m: 0 }, rounds: [], joined: null };
 
 /** Everything this player walked in real rounds. Kept on this device. */
 export const useWalk = create<Walk>()(
@@ -36,10 +38,10 @@ export const useWalk = create<Walk>()(
           rounds: [{ key, m }, ...s.rounds.filter((r) => r.key !== key)].slice(0, 12),
         };
       }),
-      adopt: (p) => set((s) => (p.totalDistanceM > s.totalM || p.totalGames > s.games ? { totalM: Math.max(s.totalM, p.totalDistanceM), games: Math.max(s.games, p.totalGames) } : s)),
+      adopt: (p) => set((s) => ({ joined: p.optInCommunity, totalM: Math.max(s.totalM, p.totalDistanceM), games: Math.max(s.games, p.totalGames) })),
       wipe: () => set(EMPTY),
     }),
-    { name: 'tagmap.walk', storage: stored(), skipHydration: true, partialize: ({ totalM, games, day, rounds }) => ({ totalM, games, day, rounds }) },
+    { name: 'tagmap.walk', storage: stored(), skipHydration: true, partialize: ({ totalM, games, day, rounds, joined }) => ({ totalM, games, day, rounds, joined }) },
   ),
 );
 

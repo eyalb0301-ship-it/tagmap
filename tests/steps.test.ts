@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from 'vitest';
 import { act, addPlayer, createGame, defaultConfig, destination, getPlayer, reportPosition, viewFor, type GameState } from '@/engine';
-import { EARTH_M, earthPercent, nextWalk, rankSteps, stepsOf } from '@/lib/steps';
+import { EARTH_M, earthPercent, JOURNEY, km2, lapsOf, nextGoal, nextWalk, rankSteps, stepsOf } from '@/lib/steps';
 import { useWalk, walkedToday } from '@/store/walk';
 import { seeded } from './rng';
 
@@ -62,9 +62,9 @@ test('totals count each round once, by day, and never shrink', () => {
   w().record('x:1', 100);
   w().record('x:2', 50);
   expect([w().totalM, w().games, walkedToday(w().day)]).toEqual([500, 2, 500]);
-  w().adopt({ totalDistanceM: 200, totalGames: 1 });
+  w().adopt({ totalDistanceM: 200, totalGames: 1, optInCommunity: false });
   expect(w().totalM).toBe(500);
-  w().adopt({ totalDistanceM: 9000, totalGames: 7 });
+  w().adopt({ totalDistanceM: 9000, totalGames: 7, optInCommunity: true });
   w().record('x:3', 10);
   expect([w().totalM, w().games]).toEqual([9010, 8]);
   expect(walkedToday({ date: '2020-01-01', m: 5 })).toBe(0);
@@ -74,10 +74,14 @@ test('totals count each round once, by day, and never shrink', () => {
 
 test('percentages, goals and the crown', () => {
   expect(stepsOf(EARTH_M)).toBe(53_433_333);
-  expect([0, 10, 1200, 40_000, EARTH_M / 3, EARTH_M - 1, EARTH_M].map(earthPercent)).toEqual(['0%', '\u2066<0.0001%\u2069', '0.0029%', '0.0998%', '33.3%', '99.9%', '100%']);
+  expect([0, 10, 1200, 40_000, EARTH_M / 3, EARTH_M - 1, EARTH_M].map(earthPercent)).toEqual(['0%', '\u2066<0.0001%\u2069', '0.0029%', '0.0998%', '33.33%', '99.99%', '100%']);
   expect(nextWalk(0)).toMatchObject({ at: 1000, part: 0 });
   expect(nextWalk(3000)).toMatchObject({ at: 5000, part: 0.5 });
   expect(nextWalk(EARTH_M)).toBeNull();
+  expect(nextGoal(JOURNEY, 37_000)).toMatchObject({ key: 'ms2', from: 14_000, at: 60_000, part: 0.5 });
+  expect([0, EARTH_M - 1, EARTH_M, EARTH_M * 2.5].map(lapsOf)).toEqual([0, 0, 1, 2]);
+  expect([0, 7350, 12_345_600].map(km2)).toEqual(['0.00', '7.35', '12,346']);
+  expect(JOURNEY.every(([, d], i) => !i || d > JOURNEY[i - 1][1])).toBe(true);
   const w = (id: string, steps: number) => ({ id, name: id, steps });
   expect(rankSteps([w('a', 5), w('b', 9)]).top?.id).toBe('b');
   expect(rankSteps([w('a', 9), w('b', 9)]).top).toBeNull();

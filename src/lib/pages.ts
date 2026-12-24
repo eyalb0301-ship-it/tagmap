@@ -21,3 +21,13 @@ export function tabOf(path: string): Tab | null {
   if (/^\/(settings|settings\/privacy|profile|news)$/.test(path)) return 'settings';
   return null;
 }
+
+/** Pages opened from more than one place. Going back leads to the one it was opened from. */
+const PARENTS: Record<string, string[]> = { '/news': ['/', '/settings'], '/journey': ['/', '/steps'] };
+const cameFrom = new Map<string, string>();
+let last: string | null = null;
+export function arrivedAt(path: string) {
+  if (last && PARENTS[path]?.includes(last)) cameFrom.set(path, last);
+  last = path;
+}
+export const parentOf = (path: string) => cameFrom.get(path);

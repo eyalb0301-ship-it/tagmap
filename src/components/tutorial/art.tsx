@@ -1,6 +1,7 @@
 /** One small animated scene per lesson, drawn in the same symbols the live map uses. */
 import { motion, useReducedMotion } from 'framer-motion';
 import type { ReactNode } from 'react';
+import { LAND } from '../globe/land';
 
 const RED = 'var(--seeker-red)';
 const CYAN = 'var(--hider-cyan)';
@@ -43,8 +44,10 @@ const SCENES: ReactNode[] = [
   <g key="7"><circle cx="160" cy="104" r="50" fill={AMBER} fillOpacity=".16" stroke={AMBER} strokeWidth="3" /><MissionArc /><Dot x={160} y={104} c={CYAN} r={11} /></g>,
   // Drops
   <g key="8">{[[96, 92, 1], [160, 126, 1.5], [226, 84, 1]].map(([x, y, s]) => <g key={x} transform={`translate(${x} ${y})`}><Loop animate={{ scale: [1, 1.14, 1] }} d={2.2}><g transform={`scale(${s})`}><circle r="22" fill={PURPLE} opacity=".25" /><rect x="-10" y="-10" width="20" height="20" rx="4" transform="rotate(45)" fill={PURPLE} stroke="#fff" strokeWidth="2.2" /></g></Loop></g>)}</g>,
+  // Steps: the Earth with its ring, and prints that go round it
+  <g key="steps"><g transform="translate(85 35) scale(1.5)"><circle cx="50" cy="50" r="38" fill="#0d3263" /><path d={LAND} transform="translate(12 12) scale(.076)" fill="#25a9cf" fillRule="evenodd" /><circle cx="50" cy="50" r="45" fill="none" stroke="#fff" strokeOpacity=".14" strokeWidth="5" /><circle cx="50" cy="50" r="45" fill="none" stroke={CYAN} strokeWidth="5" strokeLinecap="round" pathLength={1} strokeDasharray=".3 1" transform="rotate(-90 50 50)" /></g><Foot x={262} y={150} a={-20} /><Foot x={252} y={176} a={-32} /><Foot x={58} y={70} a={200} /><Foot x={68} y={46} a={214} /></g>,
   // Safety: hatched zone, a route walking round it
-  <g key="9"><defs><pattern id="hz" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><path d="M0 0H9" stroke={RED} strokeWidth="5" /></pattern></defs><rect x="122" y="66" width="76" height="68" rx="12" fill="url(#hz)" fillOpacity=".75" stroke={RED} strokeWidth="2.5" /><path d="M70 150C96 176 216 180 238 128S226 46 252 40" fill="none" stroke={CYAN} strokeWidth="3" strokeDasharray="2 9" strokeLinecap="round" /><Dot x={70} y={150} c={CYAN} /></g>,
+  <g key="safety"><defs><pattern id="hz" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><path d="M0 0H9" stroke={RED} strokeWidth="5" /></pattern></defs><rect x="122" y="66" width="76" height="68" rx="12" fill="url(#hz)" fillOpacity=".75" stroke={RED} strokeWidth="2.5" /><path d="M70 150C96 176 216 180 238 128S226 46 252 40" fill="none" stroke={CYAN} strokeWidth="3" strokeDasharray="2 9" strokeLinecap="round" /><Dot x={70} y={150} c={CYAN} /></g>,
 ];
 
 function MissionArc() {

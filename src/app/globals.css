@@ -82,6 +82,7 @@
   }
   dialog {
     --nav-h: 0px;
+    --nav-gap: initial;
     color: inherit;
     max-width: none;
     max-height: none;
@@ -117,14 +118,19 @@
   padding-top: max(0.75rem, env(safe-area-inset-top));
 }
 @utility pb-safe {
-  padding-bottom: calc(max(1rem, env(safe-area-inset-bottom)) + var(--nav-h, 0px));
+  padding-bottom: calc(var(--nav-gap, max(1rem, env(safe-area-inset-bottom))) + var(--nav-h, 0px));
 }
+/* Two columns: there is width to use, and no height to waste. */
+@custom-variant split (@media (min-width: 768px) and (orientation: landscape));
+/* Most phones while the browser's own bars are showing. */
+@custom-variant mid (@media (max-height: 740px));
 /* Small phones and phones on their side. */
 @custom-variant short (@media (max-height: 640px));
 
 /* Room for the bottom bar, on the pages that have one. */
 @utility with-tabs {
-  --nav-h: calc(4.25rem + env(safe-area-inset-bottom));
+  --nav-h: calc(4rem + max(0.625rem, env(safe-area-inset-bottom)));
+  --nav-gap: 0.75rem;
 }
 /* Moving with the keyboard never leaves the focused control behind the bars at the bottom. */
 html:has(.with-tabs) {

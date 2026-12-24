@@ -11,7 +11,7 @@ import { spring } from '../ui/motion';
 import { Screen } from '../ui/Screen';
 import { Scene } from './art';
 
-const LAST = 8;
+const LAST = 9;
 
 export function TutorialScreen() {
   const { t, dir } = useT();
@@ -70,7 +70,7 @@ export function TutorialScreen() {
       </motion.div>
       <div className="sticky bottom-0 -mx-4 grid gap-4 bg-linear-to-t from-canvas from-85% to-transparent px-4 pt-6 pb-safe">
         <div aria-hidden className="flex justify-center gap-1.5">
-          {Array.from({ length: 9 }, (_, i) => <motion.span key={i} animate={{ width: i === step ? 24 : 7 }} transition={spring} className={`h-[7px] rounded-full ${i === step ? 'bg-primary' : 'bg-white/25'}`} />)}
+          {Array.from({ length: LAST + 1 }, (_, i) => <motion.span key={i} animate={{ width: i === step ? 24 : 7 }} transition={spring} className={`h-[7px] rounded-full ${i === step ? 'bg-primary' : 'bg-white/25'}`} />)}
         </div>
         <div className="grid grid-cols-[1fr_2fr] gap-2.5">
           <Button size="lg" disabled={step === 0} onClick={() => to(step - 1)}>{t('prev')}</Button>

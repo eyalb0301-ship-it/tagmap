@@ -13,7 +13,7 @@ export function earthPercent(m: number): string {
   // The marks keep "<" in front of the number in Hebrew too.
   if (p < 0.0001) return '\u2066<0.0001%\u2069';
   // Rounded down, so 100% means all the way round.
-  const f = p < 0.1 ? 10_000 : p < 1 ? 1000 : p < 10 ? 100 : 10;
+  const f = p < 0.1 ? 10_000 : p < 1 ? 1000 : 100;
   return `${Math.floor(p * f + 1e-9) / f}%`;
 }
 
@@ -23,12 +23,23 @@ export const WALKS: [Key, number][] = [
   ['walk_quarter', EARTH_M / 4], ['walk_half', EARTH_M / 2], ['ms6', EARTH_M],
 ];
 
-export function nextWalk(m: number): { key: Key; at: number; part: number } | null {
-  const i = WALKS.findIndex(([, d]) => d > m);
+/** The shared journey of everyone who joined it. Rounded real-world distances, metres. */
+export const JOURNEY: [Key, number][] = [
+  ['ms1', 14_000], ['ms2', 60_000], ['ms3', 420_000], ['ms4', 1_100_000], ['ms6', EARTH_M], ['ms5', 46_000_000], ['ms7', 384_400_000],
+];
+
+export function nextGoal(goals: [Key, number][], m: number): { key: Key; from: number; at: number; part: number } | null {
+  const i = goals.findIndex(([, d]) => d > m);
   if (i < 0) return null;
-  const from = i ? WALKS[i - 1][1] : 0;
-  return { key: WALKS[i][0], at: WALKS[i][1], part: (m - from) / (WALKS[i][1] - from) };
+  const from = i ? goals[i - 1][1] : 0;
+  return { key: goals[i][0], from, at: goals[i][1], part: (m - from) / (goals[i][1] - from) };
 }
+export const nextWalk = (m: number) => nextGoal(WALKS, m);
+
+/** Full laps round the Earth. */
+export const lapsOf = (m: number) => Math.floor(m / EARTH_M);
+/** Kilometres with two decimals, for as long as those say something. */
+export const km2 = (m: number) => (m / 1000).toLocaleString('en-US', m < 1_000_000 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 });
 
 export interface Walker {
   id: string;
