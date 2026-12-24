@@ -86,7 +86,18 @@ function freshPlayerRound() {
   };
 }
 
-export const suggestedSeekers = (n: number) => Math.max(1, Math.round(n / 4));
+/** Seekers in every round, whoever they are. With two players there is only room for one. */
+export const minSeekers = (n: number) => Math.max(1, Math.min(2, n - 1));
+export const suggestedSeekers = (n: number) => Math.max(minSeekers(n), Math.round(n / 4));
+
+/** Nobody chose, or too few did: the missing seekers are drawn at random. Only for this round, the next one draws again. */
+export function drawSeekers(s: GameState, ctx: Ctx) {
+  const open = s.players.filter((p) => p.role === 'hider');
+  for (let missing = minSeekers(s.players.length) - (s.players.length - open.length); missing > 0 && open.length > 1; missing--) {
+    const [p] = open.splice(Math.floor(ctx.rng() * open.length), 1);
+    Object.assign(p, { role: 'seeker', initialRole: 'seeker', drawn: true });
+  }
+}
 
 export function addPlayer(
   s: GameState,
@@ -101,8 +112,7 @@ export function addPlayer(
   }
   if (s.status !== 'setup') throw new GameError('already_started');
   if (s.players.length >= s.config.maxPlayers) throw new GameError('lobby_full');
-  const seekers = s.players.filter((x) => x.role === 'seeker').length;
-  const role = p.role ?? (s.players.length > 0 && seekers < suggestedSeekers(s.players.length + 1) ? 'seeker' : 'hider');
+  const role = p.role ?? 'hider';
   const player: Player = {
     id: p.id, nickname: p.nickname, role, initialRole: role, isBot: p.isBot ?? false,
     joinedAt: ctx.now, lastSeenAt: ctx.now, ...freshPlayerRound(),
@@ -633,7 +643,10 @@ function start(s: GameState, ctx: Ctx) {
 
 function rematch(s: GameState) {
   Object.assign(s, freshRound(), { status: 'setup', round: s.round + 1, locations: {}, events: [], outbox: [] });
-  for (const p of s.players) Object.assign(p, freshPlayerRound(), { role: p.initialRole });
+  for (const p of s.players) {
+    if (p.drawn) p.initialRole = 'hider';
+    Object.assign(p, freshPlayerRound(), { role: p.initialRole, drawn: false });
+  }
 }
 
 function reveal(s: GameState, me: Player, ctx: Ctx) {

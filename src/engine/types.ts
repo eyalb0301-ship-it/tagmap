@@ -61,6 +61,8 @@ export interface Player {
   role: Role;
   /** Role at the start of the round; restored on rematch. */
   initialRole: Role;
+  /** A seeker by chance, for this round only. */
+  drawn?: boolean;
   isBot: boolean;
   joinedAt: number;
   lastSeenAt: number;

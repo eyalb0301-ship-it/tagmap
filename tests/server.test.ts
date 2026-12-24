@@ -106,3 +106,44 @@ test('settings that cannot work are refused', () => {
   expect(configIssue({ ...c, shrinkingEnabled: true, shrinkIntervalS: 900, durationS: 600 })).toBe('shrink_late');
   expect(configIssue({ ...c, shrinkingEnabled: false, shrinkIntervalS: 900, durationS: 600 })).toBeNull();
 });
+
+test('seekers nobody chose are drawn at random, two of them, and drawn again next round', async () => {
+  const seekers = async () => (await store.load(v.id))!.state.players.filter((p) => p.role === 'seeker').map((p) => p.id);
+  expect(await seekers()).toEqual([]);
+  const seen = new Set<string>();
+  for (let i = 0; i < 25; i++) {
+    await perform(store, v.id, 'a', { type: 'start' });
+    const now = await seekers();
+    expect(now).toHaveLength(2);
+    now.forEach((id) => seen.add(id));
+    await perform(store, v.id, 'a', { type: 'end' });
+    await perform(store, v.id, 'a', { type: 'rematch' });
+    expect(await seekers()).toEqual([]);
+  }
+  expect([...seen].sort()).toEqual(['a', 'b', 'c', 'd']);
+  // One was chosen: that one stays, and one more is drawn.
+  await perform(store, v.id, 'a', { type: 'set_role', userId: 'c', role: 'seeker' });
+  await perform(store, v.id, 'a', { type: 'start' });
+  expect(await seekers()).toHaveLength(2);
+  expect(await seekers()).toContain('c');
+});
+
+test('only the host starting a round draws seekers', async () => {
+  const roles = async () => (await store.load(v.id))!.state.players.map((p) => p.role).join();
+  await expect(perform(store, v.id, 'b', { type: 'start' })).rejects.toThrow('not_host');
+  expect(await roles()).toBe('hider,hider,hider,hider');
+  await perform(store, v.id, 'a', { type: 'start' });
+  const during = await roles();
+  await expect(perform(store, v.id, 'a', { type: 'start' })).rejects.toThrow();
+  expect(await roles()).toBe(during);
+});
+
+test('chosen seekers are left alone, and two players get one seeker', async () => {
+  for (const id of ['b', 'd']) await perform(store, v.id, 'a', { type: 'set_role', userId: id, role: 'seeker' });
+  const r = (await perform(store, v.id, 'a', { type: 'start' }))!;
+  expect(r.players.filter((p) => p.role === 'seeker').map((p) => p.id)).toEqual(['b', 'd']);
+  const g = await createLobby(store, await user('x'), { center: C });
+  await joinLobby(store, await user('y'), g.code);
+  const two = (await perform(store, g.id, 'x', { type: 'start' }))!;
+  expect(two.players.map((p) => p.role).sort()).toEqual(['hider', 'seeker']);
+});

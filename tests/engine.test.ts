@@ -417,7 +417,7 @@ describe('lobby rules', () => {
     act(s, 's2', { type: 'set_role', userId: 's2', role: 'hider' }, ctx());
     expect(code(() => act(s, 'h1', { type: 'start' }, ctx()))).toBe('need_both_teams');
     act(s, 'h1', { type: 'auto_balance' }, ctx());
-    expect(s.players.filter((p) => p.role === 'seeker')).toHaveLength(1);
+    expect(s.players.filter((p) => p.role === 'seeker')).toHaveLength(2);
     s.config.maxPlayers = 4;
     expect(code(() => addPlayer(s, { id: 'x', nickname: 'X' }, ctx()))).toBe('lobby_full');
     expect(configSchema.safeParse({ ...s.config, radiusM: 5 }).success).toBe(false);

@@ -1,5 +1,5 @@
 import {
-  act, addPlayer, createGame, defaultConfig, forgetPlayer, GameError, GANEI_TAL, getPlayer, joinCode, liveCtx, pointInPolygon, reportPosition, tick, viewFor, villageConfig,
+  act, addPlayer, createGame, defaultConfig, drawSeekers, forgetPlayer, GameError, GANEI_TAL, getPlayer, joinCode, liveCtx, pointInPolygon, reportPosition, tick, viewFor, villageConfig,
   type Ctx, type GameAction, type GameConfig, type GameState, type LatLng, type PlayerView, type PositionFix, type Role,
 } from '@/engine';
 import { ApiError } from './http';
@@ -103,6 +103,8 @@ export async function perform(store: Store, id: string, userId: string, action: 
   const state = await mutate(store, id, (s, ctx) => {
     // Whether a catch is close enough is judged from where the seeker stands now, not from their last report.
     if (fix && action.type === 'catch' && getPlayer(s, userId)) reportPosition(s, userId, fix, ctx);
+    // Only when the round really is about to start: a refused request may still be saved.
+    if (action.type === 'start' && s.status === 'setup' && s.hostId === userId) drawSeekers(s, ctx);
     return act(s, userId, action, ctx);
   });
   return action.type === 'leave' ? null : viewFor(state, userId, Date.now());

@@ -3,7 +3,7 @@
 import { BatteryLow, Copy, Crown, Map as MapIcon, MapPin, QrCode, Satellite, Share2, Shuffle, SunMedium, UserMinus } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useRef, useState } from 'react';
-import { suggestedSeekers, type GameAction, type GameConfig, type Role } from '@/engine';
+import { minSeekers, type GameAction, type GameConfig, type Role } from '@/engine';
 import { errorKey, formatDistance, useT } from '@/i18n';
 import { useGpsCheck, useLowBattery } from '@/lib/hooks';
 import { copyText } from '@/lib/share';
@@ -73,7 +73,9 @@ export function Lobby({ src }: { src: GameSource }) {
     await copy();
   };
   const n = { hider: v.players.filter((p) => p.role === 'hider').length, seeker: v.players.filter((p) => p.role === 'seeker').length };
-  const ready = n.hider > 0 && n.seeker > 0;
+  // Seekers nobody chose are drawn when the round starts.
+  const missing = minSeekers(v.players.length) - n.seeker;
+  const ready = v.players.length > 1 && n.hider > 0;
 
   return (
     <Screen title={t('lobbyTitle')} back={() => setLeaving(true)} aside={src.chat && <ChatButton {...src.chat} wide />}>
@@ -90,7 +92,7 @@ export function Lobby({ src }: { src: GameSource }) {
       <Group
         title={`${t('players')} · ${t('playersCount', { n: v.players.length, max: c.maxPlayers })}`}
         action={host && v.players.length > 1 ? <button type="button" onClick={() => void run({ type: 'auto_balance' })} className="-my-2 flex min-h-11 items-center gap-1.5 text-[0.9375rem] font-semibold text-hider"><Shuffle size={16} aria-hidden />{t('autoBalance')}</button> : undefined}
-        note={host ? t('balanceHint', { n: suggestedSeekers(v.players.length) }) : undefined}
+        note={v.players.length > 1 && missing > 0 ? t(missing === 1 ? 'drawOne' : 'drawTwo') : undefined}
       >
         {v.players.map((p) => {
           const mine = p.id === v.me?.id;
