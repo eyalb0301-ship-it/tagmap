@@ -1,0 +1,1 @@
+{ "$schema": "https://openapi.vercel.sh/vercel.json", "buildCommand": "node scripts/vercel-build.mjs", "crons": [{ "path": "/api/cron/cleanup", "schedule": "17 3 * * *" }] }

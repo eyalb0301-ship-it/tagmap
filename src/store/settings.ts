@@ -1,0 +1,26 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import type { Lang } from '@/i18n/dict';
+
+export const SETTINGS_KEY = 'tagmap.settings';
+
+interface Settings {
+  lang: Lang;
+  sound: boolean;
+  vibration: boolean;
+  newsReminder: boolean;
+  newsRead: string[];
+  installDismissed: boolean;
+  set: (p: Partial<Omit<Settings, 'set'>>) => void;
+}
+
+/** Hydrated after mount (see Providers), so server and first client render agree on Hebrew. */
+export const useSettings = create<Settings>()(
+  persist(
+    (set) => ({
+      lang: 'he', sound: true, vibration: true, newsReminder: false, newsRead: [], installDismissed: false,
+      set: (p) => set(p),
+    }),
+    { name: SETTINGS_KEY, skipHydration: true, partialize: ({ set: _, ...s }) => s },
+  ),
+);
