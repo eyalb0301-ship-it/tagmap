@@ -82,7 +82,7 @@ function freshPlayerRound() {
   return {
     isCaught: false, caughtAt: null, caughtBy: null, stamina: 100, isRunning: false, wardActive: false, freeze: null,
     exposedUntil: 0, outsideSince: null, zoneId: null, lastPrintAt: null, lastSampleAt: 0,
-    catchBlockedUntil: 0, lowStaminaWarned: false, stats: freshStats(),
+    catchBlockedUntil: 0, lowStaminaWarned: false, stats: freshStats(), activeAt: undefined, gone: false, goneToldAt: undefined,
   };
 }
 
@@ -236,6 +236,36 @@ function openSpot(s: GameState, ctx: Ctx, marginM: number): LatLng {
 }
 
 // ───────────────────────── positions ─────────────────────────
+
+/** An open game reports every few seconds, even from someone standing still. Two or three missed reports in a row are no accident. */
+export const GONE_AFTER_MS = 12_000;
+/** Poor reception comes and goes. The seekers hear about each hider once a minute at most. */
+const GONE_AGAIN_MS = 60_000;
+
+/** The player's phone was heard from. `hidden`: the screen is off or another app is in front, so nobody is really there. */
+export function markSeen(s: GameState, userId: string, hidden: boolean, ctx: Ctx) {
+  const p = getPlayer(s, userId);
+  if (!p) return;
+  p.lastSeenAt = ctx.now;
+  if (hidden) return;
+  p.activeAt = ctx.now;
+  if (!p.gone) return;
+  p.gone = false;
+  if (s.status !== 'active' || !isFreeHider(p)) return;
+  emit(s, ctx, 'hider_back', 'seeker', { userId: p.id, name: p.nickname });
+  emit(s, ctx, 'was_gone', [p.id]);
+}
+
+/** Tells the seekers about hiders who went silent during the hunt. Never where they are, only that they stopped reporting. */
+export function noteGone(s: GameState, ctx: Ctx) {
+  if (s.status !== 'active') return;
+  for (const p of freeHiders(s)) {
+    if (p.gone || p.isBot || ctx.now - (p.activeAt ?? p.lastSeenAt) < GONE_AFTER_MS || ctx.now - (p.goneToldAt ?? -Infinity) < GONE_AGAIN_MS) continue;
+    p.gone = true;
+    p.goneToldAt = ctx.now;
+    emit(s, ctx, 'hider_gone', 'seeker', { userId: p.id, name: p.nickname });
+  }
+}
 
 /** Record a GPS fix. Speed and distance are worked out here, never taken on trust from the client. */
 /** How far a position may drift with nobody moving. A phone that measures a walking speed itself is believed sooner. */

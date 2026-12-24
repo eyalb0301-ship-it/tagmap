@@ -63,6 +63,11 @@ export interface Player {
   initialRole: Role;
   /** A seeker by chance, for this round only. */
   drawn?: boolean;
+  /** Last heard from with the game open on the screen. */
+  activeAt?: number;
+  /** The seekers were told that this hider's phone went silent. */
+  gone?: boolean;
+  goneToldAt?: number;
   isBot: boolean;
   joinedAt: number;
   lastSeenAt: number;
@@ -187,6 +192,9 @@ export type GameEventType =
   | 'outside_exposed'
   | 'zone_entered'
   | 'player_left'
+  | 'hider_gone'
+  | 'hider_back'
+  | 'was_gone'
   | 'round_ended';
 
 export interface GameEvent {

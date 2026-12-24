@@ -185,7 +185,7 @@ export const dict = {
   needTeams: ['צריך לפחות 2 שחקנים, ולפחות אחד מהם מתחבא.', 'You need at least 2 players, and at least one of them hiding.'],
   waitingHost: ['ממתינים שהמארח יתחיל', 'Waiting for the host to start'],
   gpsNoticeTitle: ['השאירו את המסך דולק', 'Keep the screen on'],
-  gpsNotice: ['TagMap רץ בדפדפן. אם המסך ננעל או שעוברים לאפליקציה אחרת, הטלפון עלול להפסיק לעדכן את המיקום. נשאיר את המסך דולק בזמן המשחק. כדאי לצאת עם סוללה טעונה.', 'TagMap runs in the browser. If the screen locks or you switch apps, your phone may stop updating your location. We keep the screen awake during the round, so start with a charged battery.'],
+  gpsNotice: ['TagMap רץ בדפדפן. אם המסך ננעל או שעוברים לאפליקציה אחרת, הטלפון עלול להפסיק לעדכן את המיקום. כשמתחבא נעלם ליותר מכמה שניות, המחפשים מקבלים התראה. נשאיר את המסך דולק בזמן המשחק. כדאי לצאת עם סוללה טעונה.', 'TagMap runs in the browser. If the screen locks or you switch apps, your phone may stop updating your location. If a hider goes silent for more than a few seconds, the seekers are told. We keep the screen awake during the round, so start with a charged battery.'],
   areaHere: ['לא הצלחנו למצוא את המיקום שלכם. הזיזו את המפה והקישו על המרכז.', 'We could not find you. Move the map and tap to set the centre.'],
   selectAll: ['אשרו את כל הכללים כדי להמשיך', 'Confirm every rule to continue'],
   removed: ['אתם כבר לא במשחק הזה.', 'You are no longer in this game.'],
@@ -360,6 +360,11 @@ export const dict = {
   ev_flare: ['נורה זיקוק', 'A flare went up'],
   ev_shrink_warning: ['הגבול מתכווץ בעוד 30 שניות', 'The boundary shrinks in 30 seconds'],
   ev_outside_exposed: ['נשארתם מחוץ לגבול, המחפשים רואים אתכם', 'You stayed out of bounds. Seekers can see you.'],
+  ev_hider_gone: ['{name} נעלם/ה', '{name} went silent'],
+  ev_hider_gone_b: ['המסך כבוי או שאין קליטה. הרמזים יהיו לפי המקום האחרון.', 'Screen off or no signal. Clues will show the last known place.'],
+  ev_hider_back: ['{name} חזר/ה למשחק', '{name} is back'],
+  ev_was_gone: ['המחפשים קיבלו התראה שנעלמתם', 'Seekers were told you went silent'],
+  ev_was_gone_b: ['השאירו את המשחק פתוח והמסך דולק.', 'Keep the game open and the screen on.'],
   ev_player_left: ['{name} עזב/ה את המשחק', '{name} left the game'],
 
   // power-ups

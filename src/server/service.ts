@@ -1,5 +1,5 @@
 import {
-  act, addPlayer, createGame, defaultConfig, drawSeekers, forgetPlayer, GameError, GANEI_TAL, getPlayer, joinCode, liveCtx, pointInPolygon, reportPosition, tick, viewFor, villageConfig,
+  act, addPlayer, createGame, defaultConfig, drawSeekers, forgetPlayer, GameError, GANEI_TAL, getPlayer, joinCode, liveCtx, markSeen, noteGone, pointInPolygon, reportPosition, tick, viewFor, villageConfig,
   type Ctx, type GameAction, type GameConfig, type GameState, type LatLng, type PlayerView, type PositionFix, type Role,
 } from '@/engine';
 import { ApiError } from './http';
@@ -82,19 +82,22 @@ export async function joinLobby(store: Store, userId: string, code: string): Pro
   return viewFor(state, userId, Date.now());
 }
 
-export async function sync(store: Store, id: string, userId: string, fix: PositionFix | null): Promise<PlayerView> {
+/** `hidden`: sent by a page whose screen is off or that is behind another app. */
+export async function sync(store: Store, id: string, userId: string, fix: PositionFix | null, hidden = false): Promise<PlayerView> {
   const state = await mutate(store, id, (s, ctx) => {
     const me = getPlayer(s, userId);
     if (!me) throw new GameError('not_member');
     const live = s.status === 'head_start' || s.status === 'active';
-    if (fix && live) {
-      reportPosition(s, userId, fix, ctx);
+    if (live) {
+      if (fix) reportPosition(s, userId, fix, ctx);
+      markSeen(s, userId, hidden, ctx);
+      noteGone(s, ctx);
       return;
     }
     if (s.status === 'ended') return false;
-    // Plain polling: write only often enough to keep "online" fresh and the round clock moving.
-    if (!live && ctx.now - me.lastSeenAt < 10_000) return false;
-    me.lastSeenAt = ctx.now;
+    // Plain polling: write only often enough to keep "online" fresh.
+    if (ctx.now - me.lastSeenAt < 10_000) return false;
+    markSeen(s, userId, hidden, ctx);
   });
   return viewFor(state, userId, Date.now());
 }

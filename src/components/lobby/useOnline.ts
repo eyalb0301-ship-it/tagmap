@@ -100,7 +100,7 @@ export function useOnline(id: string): OnlineState {
       sentAt = Date.now();
       try {
         const d = await api<ViewDelta>('POST', `/api/lobbies/${id}/sync`, {
-          ...(fix ? { position: compactFix(fix) } : {}), ...(base ? { have: haveOf(base) } : {}),
+          ...(fix ? { position: compactFix(fix) } : {}), ...(base ? { have: haveOf(base) } : {}), ...(hidden() ? { hidden: true } : {}),
         });
         if (fix) gate.sent(fix, Date.now());
         // An action's answer may have arrived in between; then this one was built on something we no longer hold.

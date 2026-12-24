@@ -78,6 +78,8 @@ const CUES: Partial<Record<GameEventType, [SoundName, (number | number[])?]>> = 
   outside: ['bad', [300, 100, 300]],
   outside_exposed: ['bad', 500],
   zone_entered: ['bad', [500, 100, 500]],
+  hider_gone: ['mission', [120, 80, 120]],
+  was_gone: ['bad', 200],
   round_ended: ['end', [200, 100, 200, 100, 400]],
 };
 

@@ -65,6 +65,9 @@ function describe(e: ViewEvent, v: PlayerView, t: T): Omit<IslandAlert, 'key'> |
     case 'flare': return { tone: 'orange', title: t('ev_flare'), body: seeker ? undefined : t('ev_flare_hider') };
     case 'shrink_warning': return { tone: 'cyan', title: t('ev_shrink_warning') };
     case 'outside_exposed': return { tone: 'red', title: t('ev_outside_exposed') };
+    case 'hider_gone': return { tone: 'orange', title: t('ev_hider_gone', { name }), body: t('ev_hider_gone_b') };
+    case 'hider_back': return { tone: 'neutral', title: t('ev_hider_back', { name }) };
+    case 'was_gone': return { tone: 'orange', title: t('ev_was_gone'), body: t('ev_was_gone_b') };
     case 'player_left': return { tone: 'neutral', title: t('ev_player_left', { name }) };
     default: return null; // shown as an ongoing alert, or only heard
   }
