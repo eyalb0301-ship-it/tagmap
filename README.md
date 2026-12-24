@@ -30,7 +30,7 @@ npm run dev:phone
 ## חיבור Supabase
 
 1. פותחים פרויקט חדש ב-supabase.com.
-2. ב-SQL Editor מריצים את `supabase/migrations/0001_tagmap.sql`.
+2. ב-SQL Editor מריצים את הקבצים שב-`supabase/migrations`, לפי הסדר.
 3. ב-Realtime Settings מכבים את **Allow public access**, כדי שרק שחקני המשחק יוכלו להאזין לערוץ שלו.
 4. מעתיקים את `.env.example` ל-`.env.local` וממלאים את שלושת המפתחות. שלושתם חובה: אם חסר אחד, השרת נשאר במצב מקומי.
 5. מפעילים מחדש את השרת. בכתובת `/api/config` צריך להופיע `"mode":"supabase"`.

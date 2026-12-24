@@ -46,6 +46,22 @@ async function cacheFirst(req, name, limit) {
   return res;
 }
 
+async function daily(req) {
+  const cache = await caches.open(TILES);
+  const at = `${req.url}?at`;
+  const [hit, when] = await Promise.all([cache.match(req), cache.match(at)]);
+  if (hit && when && Date.now() - Number(await when.text()) < 86_400_000) return hit;
+  try {
+    const res = await fetch(req);
+    if (!res.ok) return hit ?? res;
+    await Promise.all([cache.put(req, res.clone()), cache.put(at, new Response(String(Date.now())))]);
+    return res;
+  } catch (err) {
+    if (hit) return hit;
+    throw err;
+  }
+}
+
 async function networkFirst(req, key) {
   const cache = await caches.open(SHELL);
   try {
@@ -63,6 +79,8 @@ self.addEventListener('fetch', (e) => {
   const { request: req } = e;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  // The index names the current edition of the map. Old editions are taken offline, so it is looked up again once a day.
+  if (url.hostname === 'tiles.openfreemap.org' && url.pathname === '/planet') return e.respondWith(daily(req));
   if (url.hostname === 'tiles.openfreemap.org') return e.respondWith(cacheFirst(req, TILES, TILE_LIMIT));
   if (url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
   if (req.mode === 'navigate') return e.respondWith(networkFirst(req, url.pathname));

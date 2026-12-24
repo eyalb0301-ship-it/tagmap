@@ -4,7 +4,7 @@ import { haversine, type PositionFix } from '@/engine';
 const MOVED_M = 3;
 const WALKING_MPS = 0.5;
 /** Fixes still sent after stopping, so the server's smoothed speed comes down to zero and nobody looks like they are running. */
-const SETTLE = 6;
+const SETTLE = 4;
 const HEARTBEAT_MS = 15_000;
 
 /** Decides whether a position tells the server anything new. Movement always goes through; standing still goes quiet. */
@@ -43,7 +43,7 @@ export class PositionGate {
   }
 }
 
-/** 6 decimals is 11 cm. */
+/** 5 decimals is 1.1 m, finer than any phone can measure. */
 export const compactFix = (f: PositionFix): PositionFix => ({
-  lat: +f.lat.toFixed(6), lng: +f.lng.toFixed(6), accuracy: +f.accuracy.toFixed(1), speed: f.speed === null ? null : +f.speed.toFixed(2), at: f.at,
+  lat: +f.lat.toFixed(5), lng: +f.lng.toFixed(5), accuracy: Math.round(f.accuracy), speed: f.speed === null ? null : +f.speed.toFixed(1), at: f.at,
 });

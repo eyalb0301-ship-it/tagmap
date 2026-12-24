@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { errorKey, useT } from '@/i18n';
 import { toast } from '@/store/toasts';
+import { onWalkReady, useWalk } from '@/store/walk';
 import { api, ApiFailure, hasSession } from './api';
 import type { Profile } from './contracts';
 
@@ -37,5 +38,7 @@ export function useProfile() {
       return false;
     }
   }, [t]);
+  const known = s.state === 'ready' ? s.profile : null;
+  useEffect(() => (known ? onWalkReady(() => useWalk.getState().adopt(known)) : undefined), [known]);
   return { s, profile: s.state === 'ready' ? s.profile : null, update };
 }

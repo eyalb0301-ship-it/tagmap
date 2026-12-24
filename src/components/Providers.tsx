@@ -5,6 +5,7 @@ import { useEffect, type ReactNode } from 'react';
 import { unlockAudio } from '@/lib/sound';
 import { useSession } from '@/store/session';
 import { useSettings } from '@/store/settings';
+import { useWalk } from '@/store/walk';
 import { Toaster } from './ui/Toaster';
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -13,6 +14,7 @@ export function Providers({ children }: { children: ReactNode }) {
     void useSettings.persist.rehydrate();
     if (!useSettings.getState().since) useSettings.getState().set({ since: Date.now() });
     void useSession.persist.rehydrate();
+    void useWalk.persist.rehydrate();
     addEventListener('pointerdown', unlockAudio);
     addEventListener('keydown', unlockAudio);
     if ('serviceWorker' in navigator && process.env.NODE_ENV === 'production') {

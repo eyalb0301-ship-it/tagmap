@@ -19,6 +19,7 @@ import { currentAlert, useEventFeed, type IslandAlert } from './alerts';
 import { Details } from './Details';
 import { GameMap, MapCredit } from './GameMap';
 import { Island } from './Island';
+import { PlayersButton, PlayersSheet } from './PlayersSheet';
 import { POWERUP_UI } from './powerups';
 import { Summary } from './Summary';
 import type { GameSource } from './types';
@@ -50,6 +51,7 @@ export function GameScreen({ src }: { src: GameSource }) {
   const [catching, setCatching] = useState(false);
   const [ask, setAsk] = useState<'leave' | 'end' | { kick: string; name: string } | null>(null);
   const [lab, setLab] = useState(false);
+  const [players, setPlayers] = useState(false);
   const [inset, setInset] = useState(180);
   const sheet = useRef<HTMLDivElement>(null);
 
@@ -112,7 +114,7 @@ export function GameScreen({ src }: { src: GameSource }) {
   return (
     <main className="fixed inset-0 h-dvh overflow-hidden overscroll-none select-none">
       <GameMap
-        v={v} rangeM={aiming ? flareRangeM : seeker ? v.config.freezeRangeM : null} goal={demo?.goal ?? null} clock={src.clock} bottomInset={inset}
+        v={v} rangeM={aiming ? flareRangeM : seeker ? v.config.freezeRangeM : null} goal={demo?.goal ?? null} clock={src.clock} bottomInset={inset} here={src.here}
         onTap={tap} onReady={setCtl} onFollowChange={setFollow} onOffline={onMapOffline}
       />
       <AnimatePresence>
@@ -129,7 +131,10 @@ export function GameScreen({ src }: { src: GameSource }) {
       <h1 className="sr-only">TagMap</h1>
       <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center gap-2 px-safe pt-safe">
         <Island v={v} clock={src.clock} alert={alert} />
-        {gps && (gps.status === 'ok' || gps.status === 'weak') && <div className="glass rounded-full px-3.5 py-1.5 text-[0.8125rem]"><GpsMeter accuracy={gps.accuracy} /></div>}
+        <div className="flex items-center gap-2">
+          <PlayersButton n={v.players.length} onOpen={() => setPlayers(true)} />
+          {gps && (gps.status === 'ok' || gps.status === 'weak') && <div className="glass rounded-full px-3.5 py-1.5 text-[0.8125rem]"><GpsMeter accuracy={gps.accuracy} /></div>}
+        </div>
         {mapOffline && <p className="glass flex items-center gap-2 rounded-full px-4 py-1.5 text-[0.8125rem] text-secondary"><WifiOff size={14} aria-hidden />{t('mapOffline')}</p>}
       </div>
 
@@ -174,7 +179,6 @@ export function GameScreen({ src }: { src: GameSource }) {
           details={
             <Details
               v={v} clock={src.clock} onLeave={() => setAsk('leave')} onEnd={isHost ? () => setAsk('end') : undefined}
-              onKick={isHost ? (kick, name) => setAsk({ kick, name }) : undefined}
             />
           }
         />
@@ -191,7 +195,11 @@ export function GameScreen({ src }: { src: GameSource }) {
           } else void run({ type: 'use_powerup', powerupId: p.id });
         }}
       />
-      <Confirm open={ask === 'leave'} onClose={() => setAsk(null)} title={t('leave')} body={demo ? undefined : t('leaveConfirm')} action={t('leave')} onConfirm={src.leave} />
+      <PlayersSheet
+        open={players} onClose={() => setPlayers(false)} v={v} onLeave={() => { setPlayers(false); setAsk('leave'); }}
+        onKick={isHost ? (kick, name) => { setPlayers(false); setAsk({ kick, name }); } : undefined}
+      />
+      <Confirm open={ask === 'leave'} onClose={() => setAsk(null)} title={t('leaveAsk')} body={demo ? undefined : t('leaveBody')} action={t('leaveYes')} cancel={t('leaveNo')} onConfirm={src.leave} />
       <Confirm open={ask === 'end'} onClose={() => setAsk(null)} title={t('endRound')} body={t('endConfirm')} action={t('endRound')} onConfirm={() => void run({ type: 'end' })} />
       <Confirm
         open={typeof ask === 'object' && ask !== null} onClose={() => setAsk(null)} title={typeof ask === 'object' && ask ? t('kick', { name: ask.name }) : ''}

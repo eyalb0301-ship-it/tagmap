@@ -91,8 +91,12 @@ export async function sync(store: Store, id: string, userId: string, fix: Positi
   return viewFor(state, userId, Date.now());
 }
 
-export async function perform(store: Store, id: string, userId: string, action: GameAction): Promise<PlayerView | null> {
-  const state = await mutate(store, id, (s, ctx) => act(s, userId, action, ctx));
+export async function perform(store: Store, id: string, userId: string, action: GameAction, fix?: PositionFix): Promise<PlayerView | null> {
+  const state = await mutate(store, id, (s, ctx) => {
+    // Whether a catch is close enough is judged from where the seeker stands now, not from their last report.
+    if (fix && action.type === 'catch' && getPlayer(s, userId)) reportPosition(s, userId, fix, ctx);
+    return act(s, userId, action, ctx);
+  });
   return action.type === 'leave' ? null : viewFor(state, userId, Date.now());
 }
 

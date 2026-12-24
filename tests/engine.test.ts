@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import {
   act, addPlayer, boundaryAt, createGame, defaultConfig, destination, getPlayer, GpsFilter, grantPowerup, haversine, inZone, offsetCenter,
-  pointInPolygon, removePlayer, reportPosition, spawnDrop, spawnMission, tick, viewFor, bearing, circleRing, joinCode, configSchema,
+  fromDelta, haveOf, pointInPolygon, removePlayer, reportPosition, toDelta, spawnDrop, spawnMission, tick, viewFor, bearing, circleRing, joinCode, configSchema,
   type GameState, type LatLng, type PlayerView,
 } from '@/engine';
+import { project } from '@/server/project';
 import { seeded } from './rng';
 
 const C = { lat: 32.1, lng: 34.8 };
@@ -88,13 +89,47 @@ describe('visibility: nobody learns a position they should not', () => {
     expect(v.abilities).toBeNull();
     expect(v.reveals).toEqual([]);
   });
-  test('lookout shows seekers to its user only, and only briefly', () => {
-    grantPowerup(s, getPlayer(s, 'h1')!, 'lookout', ctx());
-    act(s, 'h1', { type: 'use_powerup', powerupId: view('h1').powerups[0].id }, ctx());
-    expect(ids(view('h1'))).toEqual(['s1', 's2']);
-    expect(ids(view('h2'))).toEqual([]);
-    wait(11);
+  test('hiders see only themselves, whatever else is going on', () => {
+    const others = ['s1', 's2', 'h2'];
+    grantPowerup(s, getPlayer(s, 'h1')!, 'lookout', ctx()); // left over from an older game
+    expect(view('h1').powerups).toEqual([]);
+    expect(code(() => act(s, 'h1', { type: 'use_powerup', powerupId: s.powerups[0].id }, ctx()))).toBe('no_powerup');
+    grantPowerup(s, getPlayer(s, 's1')!, 'flare', ctx());
+    act(s, 's1', { type: 'use_powerup', powerupId: view('s1').powerups[0].id }, ctx());
+    act(s, 's1', { type: 'reveal' }, ctx());
+    const m = spawnMission(s, ctx(), s.locations.h2);
+    tick(s, ctx());
+    expect(m.status).toBe('holding');
+    for (const id of others) s.locations[id].speed = 3;
+    s.penaltyUntil = now + 60_000;
+    const v = view('h1');
+    expect([v.pins, v.reveals, v.flares, v.footprints]).toEqual([[], [], [], []]);
+    // Another hider is at the mission: not said, neither as a status nor as an event.
+    expect([v.mission?.status, v.mission?.startedHoldingAt]).toEqual(['pending', null]);
+    expect(v.events.some((e) => e.type === 'mission_holding')).toBe(false);
+    expect(view('h2').mission?.status).toBe('holding');
+    const seeker = view('s2');
+    expect(seeker.mission?.status).toBe('holding');
+    expect(ids(seeker)).toEqual(['h1', 'h2', 's1']);
+    expect([seeker.reveals.length, seeker.flares.length]).toEqual([2, 1]);
+    // The same rule fills the database column that direct reads are checked against.
+    for (const l of project(s, now).locations) expect(l.visible_to).not.toEqual(expect.arrayContaining(['h1']));
+  });
+  test('changing sides changes what is seen at once, in both directions', () => {
+    act(s, 's1', { type: 'reveal' }, ctx());
     expect(ids(view('h1'))).toEqual([]);
+    put('s1', s.locations.h1);
+    act(s, 's1', { type: 'catch', targetId: 'h1' }, ctx());
+    expect(ids(view('h1'))).toEqual(['s1', 's2']);
+    expect(view('h1').reveals).toHaveLength(1);
+    const caught = toDelta(view('h1'));
+    // A new round makes them a hider again. The phone must drop everything it held, not merge into it.
+    for (const type of ['end', 'rematch', 'start'] as const) act(s, s.hostId, { type }, ctx());
+    const held = { view: fromDelta(caught, null)!, key: caught.key, sig: caught.sig };
+    const d = toDelta(view('h1'), haveOf(held));
+    expect(d.partial).toBeUndefined();
+    const v = fromDelta(d, held)!;
+    expect([v.me?.role, v.me?.location, v.pins, v.reveals]).toEqual(['hider', null, [], []]);
   });
   test('the item inside a supply drop is not disclosed', () => {
     spawnDrop(s, ctx(), at(45, 60));
@@ -254,6 +289,32 @@ describe('stamina and footprints', () => {
   });
 });
 
+describe('leaving in the middle', () => {
+  const said = () => s.chat!.map((m) => (m.kind === 'system' ? `${m.what} ${m.name ?? ''}`.trim() : ''));
+  test('the host hands over to someone who is connected, and the chat says so', () => {
+    const old = s.hostId;
+    const rest = s.players.filter((p) => p.id !== old);
+    for (const p of rest) p.lastSeenAt = now - 60_000;
+    rest[2].lastSeenAt = now;
+    act(s, old, { type: 'leave' }, ctx());
+    expect(s.hostId).toBe(rest[2].id);
+    expect(said().slice(-2)).toEqual([expect.stringMatching(/^left/), `host ${rest[2].nickname}`]);
+    expect(s.status).toBe('active');
+    act(s, s.hostId, { type: 'end' }, ctx());
+    expect(s.status).toBe('ended');
+  });
+  test('an empty side ends the round, and an empty lobby breaks nothing', () => {
+    const again = structuredClone(s);
+    for (const id of ['s1', 's2']) act(s, id, { type: 'leave' }, ctx());
+    expect(s).toMatchObject({ status: 'ended', winner: 'hider', endReason: 'no_seekers' });
+    s = again;
+    for (const id of ['h1', 'h2']) act(s, id, { type: 'leave' }, ctx());
+    expect(s).toMatchObject({ status: 'ended', winner: 'seeker', endReason: 'no_hiders' });
+    for (const id of ['s1', 's2']) act(s, id, { type: 'leave' }, ctx());
+    expect([s.players, s.hostId, s.locations]).toEqual([[], '', {}]);
+  });
+});
+
 describe('missions', () => {
   test('holding to the end rewards the holder; seekers see the hold', () => {
     s.config.powerupsEnabled = true;
@@ -305,7 +366,7 @@ describe('supply drops, flares, boundary', () => {
       wait(5);
       const types = view(id).powerups.map((p) => p.type);
       expect(types).toHaveLength(4);
-      const bad = role === 'hider' ? ['reveal_boost'] : ['lookout', 'ward', 'fake_footprints'];
+      const bad = role === 'hider' ? ['reveal_boost', 'flare', 'lookout'] : ['lookout', 'ward', 'fake_footprints'];
       expect(types.filter((t) => bad.includes(t))).toEqual([]);
     }
   });
@@ -318,7 +379,7 @@ describe('supply drops, flares, boundary', () => {
     expect(view('s2').pins.map((p) => p.userId)).toEqual(['s1']);
     s.locations.h1.speed = 1.5;
     expect(view('s2').pins.find((p) => p.userId === 'h1')?.reason).toBe('flare');
-    expect(view('h2').flares).toHaveLength(1);
+    expect(view('h2').flares).toEqual([]);
   });
   test('the boundary shrinks in steps and warns; staying outside exposes a hider', () => {
     s.config.shrinkingEnabled = true;

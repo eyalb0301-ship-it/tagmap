@@ -10,6 +10,7 @@ import { ChatButton } from '../chat/ChatButton';
 import { Button, ButtonLink } from '../ui/Button';
 import { Group, Row } from '../ui/controls';
 import { spring } from '../ui/motion';
+import { FinalSteps } from './Steps';
 import type { GameSource } from './types';
 
 export function Summary({ src }: { src: GameSource }) {
@@ -47,6 +48,8 @@ export function Summary({ src }: { src: GameSource }) {
           ))}
         </dl>
       )}
+
+      <FinalSteps v={v} />
 
       <Group title={t('timeline')}>
         {catches.length === 0 && <Row title={t('noCatches')} />}

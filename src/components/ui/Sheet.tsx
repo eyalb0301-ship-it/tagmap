@@ -106,13 +106,13 @@ function Panel({ onClose, title, note, aside, footer, compact, children }: Props
 }
 
 /** Yes/no question for anything that cannot be undone. */
-export function Confirm({ open, onClose, title, body, action, onConfirm }: { open: boolean; onClose: () => void; title: string; body?: string; action: string; onConfirm: () => void }) {
+export function Confirm({ open, onClose, title, body, action, cancel, onConfirm }: { open: boolean; onClose: () => void; title: string; body?: string; action: string; cancel?: string; onConfirm: () => void }) {
   const { t } = useT();
   return (
     <Sheet open={open} onClose={onClose} title={title} note={body}>
       <div className="grid gap-2.5 pt-3">
         <button type="button" onClick={() => { onClose(); onConfirm(); }} className="min-h-13 rounded-full bg-seeker font-semibold text-ink active:opacity-80">{action}</button>
-        <button type="button" onClick={onClose} className="min-h-13 rounded-full bg-control font-medium active:opacity-80">{t('cancel')}</button>
+        <button type="button" onClick={onClose} className="min-h-13 rounded-full bg-control font-medium active:opacity-80">{cancel ?? t('cancel')}</button>
       </div>
     </Sheet>
   );

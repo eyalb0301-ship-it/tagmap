@@ -1,6 +1,6 @@
 import type { Feature } from 'geojson';
 import type { GeoJSONSource, Map as MlMap, Marker } from 'maplibre-gl';
-import { boundaryRing, circleRing, destination, haversine, type ForbiddenZone, type GameConfig, type LatLng, type PlayerView, type Role } from '@/engine';
+import { bearing, boundaryRing, circleRing, destination, haversine, type ForbiddenZone, type GameConfig, type LatLng, type PlayerView, type Role } from '@/engine';
 import type { Lang } from '@/i18n';
 import { contours } from '../contours';
 import { drawHatch, drawPrints } from './icons';
@@ -66,11 +66,15 @@ export class MapController {
   private ready = false;
   private queue: (() => void)[] = [];
   private raf = 0;
+  private timer: ReturnType<typeof setTimeout> | undefined;
   private last = 0;
   private tilesSeen = false;
   private topoDrawn = false;
   /** What each source holds now, so unchanged shapes never reach the GPU again. */
   private drawn = new Map<string, string>();
+  /** Where the phone itself says it is, ahead of what the server last heard. */
+  private here: (LatLng & { accuracy: number; heading: number | null }) | null = null;
+  private rangeM: number | null = null;
   private area: { config: Area['config']; radiusM: number; next: number | null } | null = null;
 
   private constructor(private lib: Lib, el: HTMLElement, private center: LatLng, lang: Lang, zoom: number, font: string) {
@@ -109,6 +113,7 @@ export class MapController {
 
   destroy() {
     cancelAnimationFrame(this.raf);
+    clearTimeout(this.timer);
     this.map.remove();
   }
 
@@ -219,11 +224,10 @@ export class MapController {
 
   setView(v: PlayerView, extra: { rangeM?: number | null; goal?: LatLng | null; missionTag?: string }) {
     this.setArea({ config: v.config, radiusM: v.boundary.radiusM, nextRadiusM: v.boundary.nextRadiusM });
-    const me = v.me?.location;
-    this.whenReady(() => {
-      this.set('range', me && extra.rangeM ? [poly(circleRing(me, extra.rangeM))] : []);
-      this.set('accuracy', me && me.accuracy > 8 && v.mode === 'live' ? [poly(circleRing(me, me.accuracy, 40))] : []);
-    });
+    const at = v.me?.location;
+    const me = at && this.here ? { ...this.here, heading: this.here.heading ?? at.heading } : at;
+    this.rangeM = extra.rangeM ?? null;
+    this.setAround(me ?? null, v.mode === 'live');
     this.setCircles('reveals', v.reveals);
     this.setCircles('mission', v.mission ? [v.mission] : []);
     this.setCircles('flares', v.flares.map((f) => ({ center: f, radiusM: f.radiusM })));
@@ -239,6 +243,26 @@ export class MapController {
       })),
       ...(v.me && me ? [{ id: v.me.id, lat: me.lat, lng: me.lng, kind: 'self' as const, role: v.me.role, heading: me.heading }] : []),
     ]);
+  }
+
+  private setAround(me: (LatLng & { accuracy: number }) | null, live: boolean) {
+    this.whenReady(() => {
+      this.set('range', me && this.rangeM ? [poly(circleRing(me, this.rangeM))] : []);
+      this.set('accuracy', me && me.accuracy > 8 && live ? [poly(circleRing(me, Math.round(me.accuracy / 4) * 4, 40))] : []);
+    });
+  }
+
+  /** Straight from the sensor. Moves the dot in steps of 2 m, which is as fine as it gets, so standing still draws nothing. */
+  moveSelf(f: LatLng & { accuracy: number }) {
+    const was = this.here;
+    if (was && haversine(was, f) < 2) return;
+    this.here = { lat: f.lat, lng: f.lng, accuracy: f.accuracy, heading: was ? bearing(was, f) : null };
+    const l = [...this.live.values()].find((x) => x.spec.kind === 'self');
+    if (!l) return;
+    l.spec = { ...l.spec, lat: f.lat, lng: f.lng, heading: this.here.heading ?? l.spec.heading };
+    point(l);
+    this.setAround(this.here, true);
+    this.wake();
   }
 
   setPrints(list: (LatLng & { heading: number; o: number })[]) {
@@ -276,11 +300,7 @@ export class MapController {
         paint(l.el, s);
         l.key = key;
       }
-      if (s.kind === 'self') {
-        const arrow = l.el.querySelector('i')!;
-        arrow.hidden = s.heading == null;
-        arrow.style.transform = `rotate(${s.heading ?? 0}deg)`;
-      }
+      if (s.kind === 'self') point(l);
     }
     for (const [id, l] of this.live) {
       if (keep.has(id)) continue;
@@ -326,7 +346,7 @@ export class MapController {
   };
 
   private wake = () => {
-    if (this.raf) return;
+    if (this.raf || this.timer) return;
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.frame);
   };
@@ -339,12 +359,14 @@ export class MapController {
     this.last = t;
     const k = 1 - Math.exp(-dt / this.glide);
     let moved = false;
+    let furthest = 0;
     for (const l of this.live.values()) {
       const s = l.spec;
       const far = haversine(l.at, s);
+      furthest = Math.max(furthest, far);
       if (far > 0) {
-        // The last 5 cm are far less than a pixel.
-        const jump = far > 120 || far < 0.05;
+        // The last 15 cm are less than a pixel.
+        const jump = far > 120 || far < 0.15;
         l.at = jump ? { lat: s.lat, lng: s.lng } : { lat: l.at.lat + (s.lat - l.at.lat) * k, lng: l.at.lng + (s.lng - l.at.lng) * k };
         l.marker.setLngLat([l.at.lng, l.at.lat]);
         if (!jump) busy = true;
@@ -355,14 +377,26 @@ export class MapController {
         const c = this.map.getCenter();
         const d = haversine(c, l.at);
         if (d > 0.3) {
+          furthest = Math.max(furthest, d);
           busy = true;
           this.map.setCenter(d > 1500 ? [l.at.lng, l.at.lat] : [c.lng + (l.at.lng - c.lng) * k, c.lat + (l.at.lat - c.lat) * k]);
         }
       }
     }
     if (moved) this.onMove();
-    if (busy) this.raf ||= requestAnimationFrame(this.frame);
+    if (!busy || this.raf) return;
+    // At a walk each frame would move the picture by a fraction of a pixel, and drawing the map is the most expensive thing here.
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      this.raf ||= requestAnimationFrame(this.frame);
+    }, this.glide > 0.2 ? (furthest > 12 ? 20 : 55) : 0);
   };
+}
+
+function point({ el, spec }: Live) {
+  const arrow = el.querySelector('i')!;
+  arrow.hidden = spec.heading == null;
+  arrow.style.transform = `rotate(${spec.heading ?? 0}deg)`;
 }
 
 const keyOf = (s: MarkerSpec) => [s.role, s.label, s.alert].join('|');

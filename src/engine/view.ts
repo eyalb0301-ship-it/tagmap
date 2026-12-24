@@ -2,14 +2,14 @@
  * What one player is allowed to know. Every client, including the bots, only ever sees a PlayerView,
  * so hidden positions never leave the server (or, in the demo, the simulation store).
  */
-import { tuningFor } from './config';
+import { POWERUP_ROLES, tuningFor } from './config';
 import { activeMission, boundaryAt, freeHiders, getPlayer, isFreeHider } from './engine';
 import { haversine } from './geo';
 import type {
   ChatNote, EndReason, GameConfig, GameEvent, GameMode, GameState, LatLng, LobbyStatus, Mission, Player, PlayerPowerup, PlayerStats, Role, SummaryRow,
 } from './types';
 
-export type PinReason = 'self' | 'team' | 'penalty' | 'exposed' | 'outside' | 'flare' | 'lookout' | 'sight' | 'debug';
+export type PinReason = 'self' | 'team' | 'penalty' | 'exposed' | 'outside' | 'flare' | 'sight' | 'debug';
 
 export interface Pin extends LatLng {
   userId: string;
@@ -26,7 +26,10 @@ export interface ViewPlayer {
   isCaught: boolean;
   isHost: boolean;
   isBot: boolean;
-  lastSeenAt: number;
+  /** Not heard from for a while. */
+  away: boolean;
+  /** During a round, in whole hundreds of steps. An exact count would tell a seeker the moment a hider moves. */
+  walkedM?: number;
 }
 
 export interface ViewMe extends ViewPlayer {
@@ -35,7 +38,6 @@ export interface ViewMe extends ViewPlayer {
   isRunning: boolean;
   wardActive: boolean;
   freeze: { phase: 'warning' | 'frozen'; until: number; moved: boolean } | null;
-  lookoutUntil: number;
   outsideSince: number | null;
   exposed: boolean;
   zoneLabel: string | null;
@@ -85,12 +87,20 @@ export interface PlayerView {
   summary: SummaryRow[] | null;
 }
 
-/** The single rule for who may see whose live position, and why. null = may not. */
+const WALKED_STEP_M = 75;
+const AWAY_MS = 32_000;
+
+/**
+ * The single rule for who may see whose live position, and why. null = may not.
+ * Seekers see their team, and hiders whenever the rules expose them. Hiders see nobody but themselves.
+ */
 export function pinReason(s: GameState, viewer: Player, target: Player, now: number): PinReason | null {
   if (viewer.id === target.id) return 'self';
   if (s.status !== 'active' && s.status !== 'head_start') return null;
+  // Bots have no eyes, so theirs are simulated. People look up from the screen.
+  const eyes = viewer.role === 'seeker' || viewer.isBot;
+  if (!eyes) return null;
   if (viewer.role === 'seeker' && target.role === 'seeker') return 'team';
-  // Hiders never see each other: whoever is caught changes sides with everything they know.
   if (viewer.role === target.role || s.status !== 'active') return null;
 
   const at = s.locations[target.id];
@@ -98,10 +108,7 @@ export function pinReason(s: GameState, viewer: Player, target: Player, now: num
   if (viewer.role === 'seeker') {
     if (s.penaltyUntil > now) return 'penalty';
     if (target.exposedUntil > now) return target.outsideSince !== null ? 'outside' : 'exposed';
-  } else if (viewer.lookoutUntil > now) return 'lookout';
-
-  if (at.speed > 0.7 && s.flares.some((f) => f.team === viewer.role && f.expiresAt > now && haversine(f, at) <= f.radiusM)) {
-    return 'flare';
+    if (at.speed > 0.7 && s.flares.some((f) => f.team === 'seeker' && f.expiresAt > now && haversine(f, at) <= f.radiusM)) return 'flare';
   }
   const t = tuningFor(s.mode);
   const sight = t.sightRangeM * (at.speed < 0.4 ? t.stillSightFactor : 1);
@@ -118,8 +125,11 @@ export function viewFor(s: GameState, userId: string | null, now: number, opts: 
   const me = userId ? getPlayer(s, userId) : undefined;
   const t = tuningFor(s.mode);
   const seeker = me?.role === 'seeker';
+  const running = s.status === 'head_start' || s.status === 'active';
   const toView = (p: Player): ViewPlayer => ({
-    id: p.id, nickname: p.nickname, role: p.role, isCaught: p.isCaught, isHost: p.id === s.hostId, isBot: p.isBot, lastSeenAt: p.lastSeenAt,
+    id: p.id, nickname: p.nickname, role: p.role, isCaught: p.isCaught, isHost: p.id === s.hostId, isBot: p.isBot,
+    away: s.mode === 'live' && p.id !== userId && now - p.lastSeenAt > AWAY_MS,
+    ...(running && p.stats.distanceM >= WALKED_STEP_M ? { walkedM: Math.floor(p.stats.distanceM / WALKED_STEP_M) * WALKED_STEP_M } : {}),
   });
 
   const pins: Pin[] = [];
@@ -135,6 +145,9 @@ export function viewFor(s: GameState, userId: string | null, now: number, opts: 
   const mission = activeMission(s);
   const loc = me && s.locations[me.id];
   const f = me?.freeze;
+  const hiding = me?.role === 'hider' && !god && running;
+  // Someone holding a mission stands in its circle, so other hiders are not told that it is being held.
+  const holding = mission?.status === 'holding' && (!hiding || (!!loc && haversine(loc, mission.center) <= mission.radiusM));
 
   return {
     id: s.id, code: s.code, mode: s.mode, status: s.status, round: s.round, now, config: s.config,
@@ -145,7 +158,7 @@ export function viewFor(s: GameState, userId: string | null, now: number, opts: 
           location: loc ? { lat: loc.lat, lng: loc.lng, accuracy: loc.accuracy, speed: loc.speed, heading: loc.heading } : null,
           stamina: me.stamina, isRunning: me.isRunning, wardActive: me.wardActive,
           freeze: f ? { phase: now < f.warnUntil ? 'warning' : 'frozen', until: now < f.warnUntil ? f.warnUntil : f.frozenUntil, moved: f.moved } : null,
-          lookoutUntil: me.lookoutUntil, outsideSince: me.outsideSince,
+          outsideSince: me.outsideSince,
           exposed: isFreeHider(me) && s.status === 'active' && (s.penaltyUntil > now || me.exposedUntil > now),
           zoneLabel: s.config.zones.find((z) => z.id === me.zoneId)?.label ?? (me.zoneId ? '' : null),
           stats: me.stats,
@@ -167,18 +180,21 @@ export function viewFor(s: GameState, userId: string | null, now: number, opts: 
     mission: mission
       ? {
           id: mission.id, center: mission.center, radiusM: mission.radiusM, deadlineAt: mission.deadlineAt, holdS: mission.holdS,
-          startedHoldingAt: mission.startedHoldingAt, status: mission.status,
+          startedHoldingAt: holding ? mission.startedHoldingAt : null, status: holding ? 'holding' : 'pending',
         }
       : null,
     // The item inside stays a surprise until someone picks it up.
     drops: s.drops.map(({ id, lat, lng }) => ({ id, lat, lng })),
-    flares: s.flares.map(({ id, lat, lng, radiusM, createdAt, expiresAt }) => ({ id, lat, lng, radiusM, createdAt, expiresAt })),
-    powerups: me ? s.powerups.filter((u) => u.userId === me.id && u.usedAt === null) : [],
+    flares: (hiding ? [] : s.flares).map(({ id, lat, lng, radiusM, createdAt, expiresAt }) => ({ id, lat, lng, radiusM, createdAt, expiresAt })),
+    powerups: me ? s.powerups.filter((u) => u.userId === me.id && u.usedAt === null && POWERUP_ROLES[u.type].length > 0) : [],
     abilities: seeker || (god && !me)
       ? { revealReadyAt: s.revealReadyAt, freezeReadyAt: s.freezeReadyAt, revealBoosts: s.revealBoosts, revealCooldownS: t.revealCooldownS, freezeCooldownS: t.freezeCooldownS }
       : null,
     penaltyUntil: s.penaltyUntil,
-    events: s.events.filter((e) => canSeeEvent(e, me, god)).slice(-120).map(({ id, at, type, data }) => ({ id, at, type, data })),
+    events: s.events.filter((e) => canSeeEvent(e, me, god)).slice(-120).map(({ id, at, type, data }) => ({
+      // The place is on the map, so a name would say where that hider was.
+      id, at, type, data: hiding && type === 'mission_completed' && data.userId !== me.id ? {} : data,
+    })),
     chat: me ? (s.chat ?? []) : [],
     summary: s.summary,
   };

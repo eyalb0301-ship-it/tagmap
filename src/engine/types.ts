@@ -5,7 +5,7 @@ export type LobbyStatus = 'setup' | 'head_start' | 'active' | 'ended';
 export type PowerupType = 'lookout' | 'ward' | 'reveal_boost' | 'fake_footprints' | 'flare';
 export type MissionStatus = 'pending' | 'holding' | 'completed' | 'failed';
 export type GameMode = 'live' | 'demo';
-export type EndReason = 'time' | 'all_caught' | 'no_seekers' | 'host_ended';
+export type EndReason = 'time' | 'all_caught' | 'no_hiders' | 'no_seekers' | 'host_ended';
 
 export interface LatLng {
   lat: number;
@@ -71,7 +71,6 @@ export interface Player {
   isRunning: boolean;
   wardActive: boolean;
   freeze: FreezeState | null;
-  lookoutUntil: number;
   /** Seekers see this player's live position until then (moved while frozen). */
   exposedUntil: number;
   outsideSince: number | null;
@@ -89,6 +88,8 @@ export interface PlayerLocation extends LatLng {
   speed: number;
   heading: number | null;
   at: number;
+  /** Where the last counted stretch of walking ended. */
+  from?: LatLng;
 }
 
 export interface RevealClue {
@@ -201,7 +202,7 @@ export type QuickMessage = 'coming' | 'careful' | 'spotted' | 'wait' | 'where';
 export type ChatNote = { id: number; at: number } & (
   | { kind: 'text'; userId: string; name: string; role: Role; text: string }
   | { kind: 'quick'; userId: string; name: string; role: Role; quick: QuickMessage }
-  | { kind: 'system'; what: 'joined' | 'left' | 'started' | 'caught' | 'ended'; name?: string; target?: string; winner?: Role }
+  | { kind: 'system'; what: 'joined' | 'left' | 'host' | 'started' | 'caught' | 'ended'; name?: string; target?: string; winner?: Role }
 );
 
 export interface ReplaySample {

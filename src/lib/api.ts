@@ -1,5 +1,6 @@
 /** Browser → API. Handles both identities: a Supabase session, or a local guest token. */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { safeStorage } from '@/store/safeStorage';
 import type { ServerInfo } from './contracts';
 
 export class ApiFailure extends Error {
@@ -61,17 +62,17 @@ async function token(create: boolean): Promise<string | null> {
     newLogin ??= newGuest(db).finally(() => (newLogin = null));
     return newLogin;
   }
-  const saved = localStorage.getItem(TOKEN);
+  const saved = safeStorage.getItem(TOKEN);
   if (saved || !create) return saved;
   const guest = await parse<{ token: string }>(await call('/api/auth/guest', { method: 'POST' }));
-  localStorage.setItem(TOKEN, guest.token);
+  safeStorage.setItem(TOKEN, guest.token);
   return guest.token;
 }
 
 export const hasSession = async () => (await token(false).catch(() => null)) !== null;
 
 export async function forgetSession() {
-  localStorage.removeItem(TOKEN);
+  safeStorage.removeItem(TOKEN);
   const db = await getSupabase().catch(() => null);
   await db?.auth.signOut({ scope: 'local' }).catch(() => {});
 }
@@ -84,7 +85,7 @@ export async function api<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: 
   });
   if (res.status === 401) {
     // The local server restarted, or the session was revoked. The next call starts a new one.
-    localStorage.removeItem(TOKEN);
+    safeStorage.removeItem(TOKEN);
   }
   return parse<T>(res);
 }

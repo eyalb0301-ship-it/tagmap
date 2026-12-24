@@ -3,9 +3,10 @@ import { positionSchema, toDelta } from '@/engine';
 import { requireUser } from '@/server/auth';
 import { store } from '@/server/env';
 import { body, route } from '@/server/http';
+import { haveSchema } from '@/server/schema';
 import { sync } from '@/server/service';
 
-const schema = z.object({ position: positionSchema.nullable().optional(), have: z.object({ key: z.string().max(80), event: z.number(), chat: z.number().optional() }).nullable().optional() });
+const schema = z.object({ position: positionSchema.nullable().optional(), have: haveSchema.nullable().optional() });
 
 /** Sends my position, returns only what my role may see. */
 export const POST = route(async (req, { params }: { params: Promise<{ id: string }> }) => {

@@ -67,7 +67,8 @@ export class BotBrain {
       if (this.rng() < 0.04) this.dodge *= -1;
       const away = bearing(this.seen!.at, at);
       const radius = v.boundary.radiusM;
-      let target = destination(at, away, 45);
+      // With no way out along the edge, or already past it, running further away would only leave the area.
+      let target = v.config.center;
       for (const turn of [0, 30, 55, 80, 110, 140]) {
         const p = destination(at, away + turn * this.dodge, 45);
         if (pastBoundary(v.config, radius, p) < -8 && !v.config.zones.some((z) => inZone(p, z))) {
@@ -115,14 +116,11 @@ export class BotBrain {
     const has = (t: string) => v.powerups.find((p) => p.type === t);
     const ward = !v.me!.wardActive && has('ward');
     const fake = threatM < 45 && has('fake_footprints');
-    const look = threatM === Infinity && this.rng() < 0.02 && has('lookout');
-    const flare = this.rng() < 0.01 && has('flare');
-    const item = ward || fake || look || flare;
+    const item = ward || fake;
     if (!item) return;
     this.think = v.now + 4000;
     return {
       type: 'use_powerup', powerupId: item.id,
-      ...(item.type === 'flare' ? { target: destination(at, this.rng() * 360, 120) } : {}),
     };
   }
 

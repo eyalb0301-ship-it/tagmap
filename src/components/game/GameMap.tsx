@@ -5,6 +5,7 @@ import type { LatLng, PlayerView } from '@/engine';
 import { clock as fmt, useT } from '@/i18n';
 import { useClock } from '@/lib/hooks';
 import { MapController } from '@/lib/map/controller';
+import type { GameSource } from './types';
 
 /** Creates a map once and hands back its controller. Rebuilt only when the label language changes. */
 export function useMap(center: LatLng, zoom?: number) {
@@ -47,14 +48,20 @@ interface Props {
   goal: LatLng | null;
   clock: () => number;
   bottomInset: number;
+  here?: GameSource['here'];
   onTap?: (p: LatLng) => void;
   onReady: (c: MapController | null) => void;
   onFollowChange: (on: boolean) => void;
   onOffline: () => void;
 }
 
-/** Memoised: a new alert or an opened sheet is no reason to touch the map. */
-export const GameMap = memo(function GameMap({ v, rangeM, goal, clock, bottomInset, onTap, onReady, onFollowChange, onOffline }: Props) {
+/** All of the view that the map shows. */
+const SHOWN = ['config', 'boundary', 'me', 'pins', 'reveals', 'footprints', 'mission', 'drops', 'flares'] as const;
+const same = (a: Props, b: Props) =>
+  (Object.keys({ ...a, ...b }) as (keyof Props)[]).every((k) => (k === 'v' ? SHOWN.every((f) => a.v[f] === b.v[f]) : a[k] === b[k]));
+
+/** Memoised: a chat message, an alert, or an opened sheet is no reason to touch the map. */
+export const GameMap = memo(function GameMap({ v, rangeM, goal, clock, bottomInset, here, onTap, onReady, onFollowChange, onOffline }: Props) {
   const { el, ctl } = useMap(v.me?.location ?? v.config.center, 17);
   const { t } = useT();
   const cb = useRef({ onReady, onFollowChange, onOffline });
@@ -83,8 +90,10 @@ export const GameMap = memo(function GameMap({ v, rangeM, goal, clock, bottomIns
   const latestTag = useRef(missionTag);
   latestTag.current = missionTag;
   useEffect(() => ctl?.setView(v, { rangeM, goal, missionTag: latestTag.current }), [ctl, v, rangeM, goal]);
+  // My own dot follows the sensor directly: at once, and without waiting for the server.
+  useEffect(() => (ctl ? here?.((f) => ctl.moveSelf(f)) : undefined), [ctl, here]);
   // The countdown changes one label, not the whole map.
   useEffect(() => ctl?.setMissionTag(missionTag), [ctl, missionTag]);
 
   return <div ref={el} role="application" aria-label={t('area')} className="absolute inset-0 size-full bg-[#12151a]" />;
-});
+}, same);

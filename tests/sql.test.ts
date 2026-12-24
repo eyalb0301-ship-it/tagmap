@@ -47,6 +47,9 @@ beforeAll(async () => {
     create function realtime.send(payload jsonb, event text, topic text, private boolean) returns void language sql as
       $$ insert into realtime.sent values (payload, event, topic) $$;`);
   await db.exec(readFileSync(new URL('../supabase/migrations/0001_tagmap.sql', import.meta.url), 'utf8'));
+  const second = readFileSync(new URL('../supabase/migrations/0002_hiders_see_themselves.sql', import.meta.url), 'utf8');
+  // Every build runs it again.
+  for (let i = 0; i < 2; i++) await db.exec(second);
   for (const id of [H1, H2, S1, S2, OUT]) {
     await db.query('insert into auth.users values ($1)', [id]);
     await db.query('insert into profiles (id, nickname) values ($1, $2)', [id, id.slice(0, 5)]);
@@ -103,8 +106,12 @@ test('clues and footprints are for seekers; items and secrets stay hidden', asyn
 });
 
 test('outsiders see nothing, and browsers can write nothing', async () => {
-  for (const t of ['lobbies', 'missions', 'forbidden_zones', 'replay_sessions', 'replay_samples']) expect(await as(OUT, `select * from ${t}`), t).toEqual([]);
+  for (const t of ['lobbies', 'forbidden_zones', 'replay_sessions', 'replay_samples']) expect(await as(OUT, `select * from ${t}`), t).toEqual([]);
   expect(await as(H1, 'select id from missions')).toHaveLength(1);
+  expect(await as(OUT, 'select id from missions')).toEqual([]);
+  for (const q of ['select status from missions', 'select current_holder_id from missions', 'select started_holding_at from missions', 'select visible_to from player_locations']) {
+    await expect(as(H1, q), q).rejects.toThrow(/permission denied/);
+  }
   expect(await as(H1, 'select id from forbidden_zones')).toHaveLength(2);
   for (const q of [`update lobby_players set role = 'seeker'`, `update profiles set total_games = 99`, `delete from lobbies`,
     `select commit_lobby(1, '{}', '{}', false)`, `select delete_player('${H1}')`, `select export_player('${H1}')`, `select cleanup_expired()`]) {

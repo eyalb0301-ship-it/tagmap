@@ -1,5 +1,6 @@
 'use client';
 
+import { Eye } from 'lucide-react';
 import { useT, type Key } from '@/i18n';
 import { ButtonLink } from '../ui/Button';
 import { Sheet } from '../ui/Sheet';
@@ -23,6 +24,7 @@ export function HowItWorks({ open, onClose }: { open: boolean; onClose: () => vo
           </li>
         ))}
       </ol>
+      <p className="mb-5 flex items-start gap-3 rounded-2xl bg-control p-4 text-[0.9375rem] font-medium"><Eye size={20} className="mt-px shrink-0 text-hider" aria-hidden />{t('whoSees')}</p>
       <ButtonLink href="/tutorial" className="w-full">{t('howMore')}</ButtonLink>
     </Sheet>
   );

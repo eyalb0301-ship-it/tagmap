@@ -35,7 +35,6 @@ export interface Tuning {
   dropMax: number;
   pickupRadiusM: number;
   inventoryMax: number;
-  lookoutS: number;
   flareS: number;
   flareRadiusM: number;
   flareRangeM: number;
@@ -77,7 +76,6 @@ const LIVE: Tuning = {
   dropMax: 4,
   pickupRadiusM: 15,
   inventoryMax: 4,
-  lookoutS: 10,
   flareS: 20,
   flareRadiusM: 55,
   flareRangeM: 150,
@@ -111,14 +109,15 @@ const DEMO: Tuning = {
 export const tuningFor = (mode: GameMode): Tuning => (mode === 'demo' ? DEMO : LIVE);
 
 export const POWERUP_ROLES: Record<PowerupType, Role[]> = {
-  lookout: ['hider'],
+  // Showed hiders the seekers. Hiders now see only themselves, so nobody gets one any more.
+  lookout: [],
   ward: ['hider'],
   fake_footprints: ['hider'],
   reveal_boost: ['seeker'],
-  flare: ['hider', 'seeker'],
+  flare: ['seeker'],
 };
 
-export const POWERUP_TYPES = Object.keys(POWERUP_ROLES) as PowerupType[];
+export const POWERUP_TYPES = (Object.keys(POWERUP_ROLES) as PowerupType[]).filter((t) => POWERUP_ROLES[t].length);
 export const powerupsForRole = (role: Role) => POWERUP_TYPES.filter((t) => POWERUP_ROLES[t].includes(role));
 
 export type PresetId = 'quick_park' | 'standard' | 'hardcore';

@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import type { PowerupType } from '@/engine';
+import { POWERUP_TYPES } from '@/engine';
 import { useT, type Key } from '@/i18n';
 import { POWERUP_UI } from '../game/powerups';
 import { Button, ButtonLink } from '../ui/Button';
@@ -53,7 +53,7 @@ export function TutorialScreen() {
               <p className="mt-2 text-[1.0625rem] leading-relaxed text-secondary">{t(`tut${step + 1}b` as Key)}</p>
               {step === 7 && (
                 <ul className="mt-4 grid gap-3">
-                  {(Object.keys(POWERUP_UI) as PowerupType[]).map((p) => {
+                  {POWERUP_TYPES.map((p) => {
                     const ui = POWERUP_UI[p];
                     return (
                       <li key={p} className="flex items-start gap-3">

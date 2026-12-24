@@ -81,7 +81,7 @@ const freshStats = () => ({ distanceM: 0, timeHiderS: 0, timeSeekerS: 0, catches
 function freshPlayerRound() {
   return {
     isCaught: false, caughtAt: null, caughtBy: null, stamina: 100, isRunning: false, wardActive: false, freeze: null,
-    lookoutUntil: 0, exposedUntil: 0, outsideSince: null, zoneId: null, lastPrintAt: null, lastSampleAt: 0,
+    exposedUntil: 0, outsideSince: null, zoneId: null, lastPrintAt: null, lastSampleAt: 0,
     catchBlockedUntil: 0, lowStaminaWarned: false, stats: freshStats(),
   };
 }
@@ -113,6 +113,12 @@ export function addPlayer(
   return player;
 }
 
+/** The longest-standing player who is connected right now, or else whoever was seen last. */
+function nextHost(s: GameState, now: number): Player | undefined {
+  const people = s.players.filter((x) => !x.isBot);
+  return people.find((x) => now - x.lastSeenAt < 30_000) ?? people.sort((a, b) => b.lastSeenAt - a.lastSeenAt)[0] ?? s.players[0];
+}
+
 export function removePlayer(s: GameState, userId: string, ctx: Ctx) {
   const p = getPlayer(s, userId);
   if (!p) return;
@@ -123,11 +129,15 @@ export function removePlayer(s: GameState, userId: string, ctx: Ctx) {
   s.reveals = s.reveals.filter((r) => r.targetUserId !== userId);
   s.decoys = s.decoys.filter((d) => d.userId !== userId);
   s.powerups = s.powerups.filter((u) => u.userId !== userId);
-  if (s.hostId === userId) s.hostId = (s.players.find((x) => !x.isBot) ?? s.players[0])?.id ?? '';
   announce(s, ctx.now, { what: 'left', name: p.nickname });
+  if (s.hostId === userId) {
+    const next = nextHost(s, ctx.now);
+    s.hostId = next?.id ?? '';
+    if (next) announce(s, ctx.now, { what: 'host', name: next.nickname });
+  }
   if (isRunning(s)) {
     emit(s, ctx, 'player_left', 'all', { name: p.nickname });
-    checkWin(s, ctx);
+    checkWin(s, ctx, 'no_hiders');
   }
 }
 
@@ -218,6 +228,14 @@ function openSpot(s: GameState, ctx: Ctx, marginM: number): LatLng {
 // ───────────────────────── positions ─────────────────────────
 
 /** Record a GPS fix. Speed and distance are worked out here, never taken on trust from the client. */
+/** How far a position may drift with nobody moving. A phone that measures a walking speed itself is believed sooner. */
+function wobble(fix: PositionFix): number {
+  // Too vague to count steps by. The stretch is measured once the signal is back.
+  if (fix.accuracy > 30) return Infinity;
+  if (fix.speed !== null && fix.speed >= 0.6) return 3;
+  return Math.max(fix.speed === null ? 6 : 8, fix.accuracy);
+}
+
 export function reportPosition(s: GameState, userId: string, fix: PositionFix, ctx: Ctx) {
   const p = getPlayer(s, userId);
   if (!p) throw new GameError('not_member');
@@ -226,6 +244,7 @@ export function reportPosition(s: GameState, userId: string, fix: PositionFix, c
   const prev = s.locations[userId];
   let speed = 0;
   let heading = prev?.heading ?? null;
+  let from: LatLng = { lat: fix.lat, lng: fix.lng };
   if (prev) {
     const dt = (ctx.now - prev.at) / 1000;
     if (dt <= 0) return;
@@ -236,11 +255,17 @@ export function reportPosition(s: GameState, userId: string, fix: PositionFix, c
     const plausible = derived <= MAX_HUMAN_MPS && raw <= MAX_HUMAN_MPS;
     const k = 1 - Math.exp(-dt / 2);
     speed = plausible ? prev.speed + (raw - prev.speed) * k : prev.speed * (1 - k);
-    // Standing still, GPS wanders by a metre or two; that is not walking.
-    if (plausible && (raw > 0.4 || d > Math.max(4, fix.accuracy / 2))) p.stats.distanceM += d;
+    // Distance is counted in stretches from the last counted point, so wandering around one spot adds up to nothing.
+    // After a jump the count starts again from the new place.
+    if (plausible) {
+      const start = prev.from ?? prev;
+      const stretch = haversine(start, fix);
+      if (stretch >= wobble(fix)) p.stats.distanceM += stretch;
+      else from = { lat: start.lat, lng: start.lng };
+    }
     if (d > 1.2 || (d > 0.2 && s.mode === 'demo')) heading = bearing(prev, fix);
   }
-  s.locations[userId] = { lat: fix.lat, lng: fix.lng, accuracy: fix.accuracy, speed, heading, at: ctx.now };
+  s.locations[userId] = { lat: fix.lat, lng: fix.lng, accuracy: fix.accuracy, speed, heading, at: ctx.now, from };
 }
 
 // ───────────────────────── tick ─────────────────────────
@@ -441,7 +466,7 @@ function tickMissions(s: GameState, ctx: Ctx) {
   if (m.status === 'pending') {
     if (inside.length) {
       Object.assign(m, { status: 'holding', holderId: inside[0].id, startedHoldingAt: ctx.now, emptySince: null });
-      emit(s, ctx, 'mission_holding', 'all');
+      emit(s, ctx, 'mission_holding', 'seeker');
     } else if (ctx.now >= m.deadlineAt) failMission(s, m, ctx);
     return;
   }
@@ -494,7 +519,7 @@ export function grantPowerup(s: GameState, p: Player, type: PowerupType, ctx: Ct
   s.powerups.push({ id: uuid(), userId: p.id, type, acquiredAt: ctx.now, usedAt: null });
 }
 
-const inventory = (s: GameState, userId: string) => s.powerups.filter((u) => u.userId === userId && u.usedAt === null);
+const inventory = (s: GameState, userId: string) => s.powerups.filter((u) => u.userId === userId && u.usedAt === null && POWERUP_ROLES[u.type].length > 0);
 
 function tickPickup(s: GameState, p: Player, ctx: Ctx) {
   const loc = s.locations[p.id];
@@ -540,7 +565,7 @@ export function act(s: GameState, userId: string, a: GameAction, ctx: Ctx) {
       return catchHider(s, me, a.targetId, ctx);
     case 'use_powerup':
       if (s.status !== 'active') throw new GameError('wrong_status');
-      return usePowerup(s, me, a.powerupId, a.target, ctx);
+      return spendPowerup(s, me, a.powerupId, a.target, ctx);
     case 'set_role': {
       inSetup();
       // Players may pick their own side; only the host moves others.
@@ -675,7 +700,7 @@ function catchHider(s: GameState, me: Player, targetId: string, ctx: Ctx) {
   sample(s, ctx, target, 'catch');
   Object.assign(target, {
     role: 'seeker', isCaught: true, caughtAt: ctx.now, caughtBy: me.id, freeze: null, wardActive: false,
-    lookoutUntil: 0, exposedUntil: 0, isRunning: false, stamina: 100, lastPrintAt: null,
+    exposedUntil: 0, isRunning: false, stamina: 100, lastPrintAt: null,
   });
   me.stats.catches++;
   // Hider-only items are useless to a seeker.
@@ -687,7 +712,7 @@ function catchHider(s: GameState, me: Player, targetId: string, ctx: Ctx) {
   checkWin(s, ctx);
 }
 
-function usePowerup(s: GameState, me: Player, powerupId: string, target: LatLng | undefined, ctx: Ctx) {
+function spendPowerup(s: GameState, me: Player, powerupId: string, target: LatLng | undefined, ctx: Ctx) {
   const u = inventory(s, me.id).find((x) => x.id === powerupId);
   if (!u) throw new GameError('no_powerup');
   if (!POWERUP_ROLES[u.type].includes(me.role)) throw new GameError('wrong_role');
@@ -695,9 +720,6 @@ function usePowerup(s: GameState, me: Player, powerupId: string, target: LatLng 
   const loc = s.locations[me.id];
 
   switch (u.type) {
-    case 'lookout':
-      me.lookoutUntil = ctx.now + t.lookoutS * 1000;
-      break;
     case 'ward':
       me.wardActive = true;
       break;
@@ -746,9 +768,9 @@ function decoyHeading(s: GameState, userId: string, ctx: Ctx): number {
 
 // ───────────────────────── endings ─────────────────────────
 
-function checkWin(s: GameState, ctx: Ctx) {
+function checkWin(s: GameState, ctx: Ctx, emptied: EndReason = 'all_caught') {
   if (!isRunning(s)) return;
-  if (!freeHiders(s).length) finish(s, ctx, 'seeker', 'all_caught');
+  if (!freeHiders(s).length) finish(s, ctx, 'seeker', emptied);
   else if (!seekers(s).length) finish(s, ctx, 'hider', 'no_seekers');
 }
 

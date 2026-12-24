@@ -35,7 +35,6 @@ export function currentAlert(v: PlayerView, now: number, t: T): IslandAlert | nu
   if (me?.exposed) return { key: 'exposed', tone: 'red', title: t('exposedBanner'), body: v.penaltyUntil > now ? clock(v.penaltyUntil - now) : undefined };
   if (me?.role === 'hider' && me.isRunning && me.stamina < 30) return { key: 'stamina', tone: 'orange', title: t('staminaBanner') };
   if (v.penaltyUntil > now) return { key: 'penalty', tone: 'red', title: t('penaltySeeker', { t: clock(v.penaltyUntil - now) }) };
-  if (me && me.lookoutUntil > now) return { key: 'lookout', tone: 'purple', title: t('lookoutBanner'), body: t('seconds', { n: secs(me.lookoutUntil) }) };
   if (v.mission?.status === 'holding') {
     return { key: 'hold', tone: 'amber', title: t(me?.role === 'hider' ? 'missionHolding' : 'missionHoldingSeeker'), body: clock(v.mission.startedHoldingAt! + v.mission.holdS * 1000 - now) };
   }
@@ -58,12 +57,12 @@ function describe(e: ViewEvent, v: PlayerView, t: T): Omit<IslandAlert, 'key'> |
     case 'freeze_moved': return { tone: 'red', title: t('ev_freeze_moved') };
     case 'ward_blocked': return { tone: 'green', title: t('ev_ward_blocked') };
     case 'mission_started': return { tone: 'amber', title: t('ev_mission_started'), body: seeker ? undefined : t('missionPending') };
-    case 'mission_completed': return { tone: 'green', title: t('ev_mission_completed', { name }) };
+    case 'mission_completed': return { tone: 'green', title: name ? t('ev_mission_completed', { name }) : t('ev_mission_done') };
     case 'mission_failed': return { tone: 'red', title: t('ev_mission_failed') };
     case 'penalty_over': return { tone: 'neutral', title: t('ev_penalty_over') };
     case 'pickup': return { tone: 'green', title: t('ev_pickup', { item }) };
     case 'powerup_used': return { tone: 'purple', title: t('ev_powerup_used', { item }) };
-    case 'flare': return { tone: 'orange', title: t('ev_flare') };
+    case 'flare': return { tone: 'orange', title: t('ev_flare'), body: seeker ? undefined : t('ev_flare_hider') };
     case 'shrink_warning': return { tone: 'cyan', title: t('ev_shrink_warning') };
     case 'outside_exposed': return { tone: 'red', title: t('ev_outside_exposed') };
     case 'player_left': return { tone: 'neutral', title: t('ev_player_left', { name }) };

@@ -1,6 +1,7 @@
 'use client';
 
 import { errorKey, useT } from '@/i18n';
+import { useWalkRecorder } from '@/lib/useWalkRecorder';
 import { ChatSheet } from '../chat/ChatSheet';
 import { useChat } from '../chat/useChat';
 import { GameScreen } from '../game/GameScreen';
@@ -13,7 +14,9 @@ import { useOnline } from './useOnline';
 export function PlayScreen({ id }: { id: string }) {
   const { t } = useT();
   const g = useOnline(id);
-  const chat = useChat(id, g.state === 'ready' ? g.src.view : null);
+  const seen = g.state === 'ready' ? g.src.view : null;
+  const chat = useChat(id, seen);
+  useWalkRecorder(seen);
   if (g.state === 'gone') {
     return (
       <Screen title={g.code === 'left' ? t('loading') : t(errorKey(g.code))}>

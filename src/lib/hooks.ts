@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { GpsFilter, type PositionFix } from '@/engine';
 
 export type GpsStatus = 'idle' | 'waiting' | 'ok' | 'weak' | 'lost' | 'denied' | 'unavailable' | 'insecure';
@@ -33,6 +33,13 @@ export function useGps(enabled: boolean) {
   const fix = useRef<PositionFix | null>(null);
   const [status, setStatus] = useState<GpsStatus>('idle');
   const [accuracy, setAccuracy] = useState(0);
+  const watchers = useRef(new Set<(f: PositionFix) => void>());
+  /** Hears every new fix without drawing anything again. */
+  const watch = useCallback((fn: (f: PositionFix) => void) => {
+    watchers.current.add(fn);
+    if (fix.current) fn(fix.current);
+    return () => void watchers.current.delete(fn);
+  }, []);
   useEffect(() => {
     fix.current = null;
     if (!enabled) return setStatus('idle');
@@ -47,7 +54,9 @@ export function useGps(enabled: boolean) {
       last = Date.now();
       // Arrival time, not device time: phone clocks and cached fixes disagree.
       const raw = { lat: c.latitude, lng: c.longitude, accuracy: c.accuracy, speed: c.speed !== null && c.speed >= 0 ? c.speed : null, at: Date.now() };
+      const before = fix.current;
       fix.current = filter.push(raw);
+      if (fix.current !== before) watchers.current.forEach((fn) => fn(fix.current!));
       // A metre more or less every second is not worth drawing the screen again.
       const n = Math.round(c.accuracy);
       setAccuracy((old) => (gpsLevel(old) !== gpsLevel(n) || Math.abs(old - n) > 2 ? n : old));
@@ -84,7 +93,7 @@ export function useGps(enabled: boolean) {
       stop();
     };
   }, [enabled]);
-  return { fix, status, accuracy };
+  return { fix, status, accuracy, watch };
 }
 
 /** Longest a readiness check may keep the sensor on. */
@@ -166,8 +175,28 @@ export function useLowBattery(): number | null {
   return low;
 }
 
+const beats = new Set<() => void>();
+let stopBeat: (() => void) | null = null;
+/** One timer for every clock on the screen, so the phone wakes up once and not once per clock. Rests while the page is hidden. */
+function onBeat(fn: () => void): () => void {
+  beats.add(fn);
+  fn();
+  stopBeat ??= whileVisible(() => {
+    const all = () => beats.forEach((f) => f());
+    all();
+    const id = setInterval(all, 250);
+    return () => clearInterval(id);
+  });
+  return () => {
+    beats.delete(fn);
+    if (beats.size) return;
+    stopBeat?.();
+    stopBeat = null;
+  };
+}
+
 /**
- * The game's own clock (simulated in the demo, server-aligned online). It looks five times a second, but draws again only
+ * The game's own clock (simulated in the demo, server-aligned online). It looks four times a second, but draws again only
  * when `shows`, a summary of what this component displays, has changed. Stops while the page is hidden.
  */
 export function useClock(read: () => number, shows: (now: number) => unknown) {
@@ -177,12 +206,7 @@ export function useClock(read: () => number, shows: (now: number) => unknown) {
   const look = useRef(shows);
   drawn.current = shows(now);
   look.current = shows;
-  useEffect(() => whileVisible(() => {
-    const tick = () => look.current(read()) !== drawn.current && redraw();
-    tick();
-    const id = setInterval(tick, 200);
-    return () => clearInterval(id);
-  }), [read]);
+  useEffect(() => onBeat(() => look.current(read()) !== drawn.current && redraw()), [read]);
   return now;
 }
 

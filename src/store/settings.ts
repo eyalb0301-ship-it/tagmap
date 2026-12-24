@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Lang } from '@/i18n/dict';
+import { stored } from './safeStorage';
 
 export const SETTINGS_KEY = 'tagmap.settings';
 
@@ -26,6 +27,6 @@ export const useSettings = create<Settings>()(
       lang: 'he', sound: true, vibration: true, chatMuted: false, newsReminder: false, newsRead: [], installDismissed: false, played: false, since: 0,
       set: (p) => set(p),
     }),
-    { name: SETTINGS_KEY, skipHydration: true, partialize: ({ set: _, ...s }) => s },
+    { name: SETTINGS_KEY, storage: stored(), skipHydration: true, partialize: ({ set: _, ...s }) => s },
   ),
 );

@@ -32,6 +32,7 @@ async function createTables() {
     await db.query("select pg_advisory_xact_lock(hashtext('tagmap'))");
     const { rows } = await db.query("select to_regclass('public.lobby_state') is not null as ready");
     if (!rows[0].ready) await db.query(readFileSync(join(dir, 'migrations/0001_tagmap.sql'), 'utf8'));
+    await db.query(readFileSync(join(dir, 'migrations/0002_hiders_see_themselves.sql'), 'utf8'));
     await db.query("notify pgrst, 'reload schema'");
     await db.query('commit');
     console.log(rows[0].ready ? 'Tables are already there.' : 'Tables created.');

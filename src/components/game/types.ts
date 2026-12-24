@@ -1,4 +1,4 @@
-import type { GameAction, LatLng, PlayerView } from '@/engine';
+import type { GameAction, LatLng, PlayerView, PositionFix } from '@/engine';
 import type { GpsStatus } from '@/lib/hooks';
 import type { DemoGame } from '@/sim/DemoGame';
 
@@ -13,6 +13,8 @@ export interface GameSource {
   rematch: () => void | Promise<void>;
   replayHref: string | null;
   gps?: { status: GpsStatus; accuracy: number };
+  /** Tells where this phone is, straight from the sensor. Returns a function that stops. */
+  here?: (fn: (f: PositionFix) => void) => () => void;
   offline?: boolean;
   /** Real games only. */
   chat?: { unread: number; open: () => void };

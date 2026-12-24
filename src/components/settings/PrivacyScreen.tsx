@@ -7,6 +7,7 @@ import { api, forgetSession, hasSession } from '@/lib/api';
 import { useProfile } from '@/lib/useProfile';
 import { useSession } from '@/store/session';
 import { useSettings } from '@/store/settings';
+import { useWalk } from '@/store/walk';
 import { toast } from '@/store/toasts';
 import { Group, RowButton, RowSwitch } from '../ui/controls';
 import { Screen } from '../ui/Screen';
@@ -20,7 +21,8 @@ export function PrivacyScreen() {
   const local = () => {
     const { set: _a, ...settings } = useSettings.getState();
     const { nickname, age, demoReplays } = useSession.getState();
-    return { settings, nickname, ageCheck: age, demoReplays };
+    const { totalM, games, day } = useWalk.getState();
+    return { settings, nickname, ageCheck: age, demoReplays, walked: { totalM, games, day } };
   };
   const guard = async (job: () => Promise<void>) => {
     setBusy(true);
@@ -43,6 +45,7 @@ export function PrivacyScreen() {
     if (await hasSession()) await api('DELETE', '/api/me');
     await forgetSession();
     useSession.getState().wipe();
+    useWalk.getState().wipe();
     toast(t('deleted'), 'good');
     setTimeout(() => location.assign('/'), 900);
   });

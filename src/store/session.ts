@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { whenReady } from './ready';
 import type { Replay } from '@/lib/contracts';
+import { stored } from './safeStorage';
 
 const DAY = 24 * 3600 * 1000;
 
@@ -31,7 +32,7 @@ export const useSession = create<Session>()(
       })),
       wipe: () => set({ nickname: '', age: null, lastLobby: null, demoReplays: [] }),
     }),
-    { name: 'tagmap.session', skipHydration: true, partialize: ({ nickname, age, lastLobby, demoReplays }) => ({ nickname, age, lastLobby, demoReplays }) },
+    { name: 'tagmap.session', storage: stored(), skipHydration: true, partialize: ({ nickname, age, lastLobby, demoReplays }) => ({ nickname, age, lastLobby, demoReplays }) },
   ),
 );
 

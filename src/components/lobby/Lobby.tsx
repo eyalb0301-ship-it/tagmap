@@ -94,12 +94,11 @@ export function Lobby({ src }: { src: GameSource }) {
       >
         {v.players.map((p) => {
           const mine = p.id === v.me?.id;
-          const away = src.clock() - p.lastSeenAt > 25_000 && !mine;
           return (
             <div key={p.id} className="flex min-h-16 items-center gap-2 px-4 py-2">
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5 truncate font-medium">{p.isHost && <Crown size={16} aria-label={t('host')} className="shrink-0 text-mission" />}{p.nickname}</span>
-                {(mine || away) && <span className="text-[0.8125rem] text-secondary">{t(mine ? 'you' : 'offline')}</span>}
+                {(mine || p.away) && <span className="text-[0.8125rem] text-secondary">{t(mine ? 'you' : 'offline')}</span>}
               </span>
               {host || mine ? (
                 <Segmented<Role>
@@ -122,7 +121,7 @@ export function Lobby({ src }: { src: GameSource }) {
 
       {host && <Presets config={c} apply={(p) => patch(p, true)} />}
 
-      <Group title={t('rules')}>
+      <Group title={t('rules')} note={t('whoSees')}>
         <RowSlider disabled={!host} title={t('headStart')} value={c.headStartS} min={LIMITS.headStartS[0]} max={LIMITS.headStartS[1]} step={30} format={(s) => (s % 60 ? `${Math.floor(s / 60)}:30` : t('minutes', { n: s / 60 }))} onChange={(headStartS) => patch({ headStartS })} />
         <RowDuration seconds={c.durationS} onChange={host ? (durationS) => patch({ durationS }) : undefined} />
         <RowSlider disabled={!host} title={t('freezeRange')} value={c.freezeRangeM} min={LIMITS.freezeRangeM[0]} max={LIMITS.freezeRangeM[1]} step={5} format={(m) => t('meters', { n: m })} onChange={(freezeRangeM) => patch({ freezeRangeM })} />

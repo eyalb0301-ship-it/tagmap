@@ -50,18 +50,18 @@ test('spam is stopped on the server, for the spammer only', async () => {
 
 test('history is capped, and small answers rebuild it exactly', async () => {
   const d = toDelta(await sync(store, id, 'b', null));
-  let held = { view: fromDelta(d, null)!, key: d.key };
+  let held = { view: fromDelta(d, null)!, key: d.key, sig: d.sig };
   for (let i = 0; i < CHAT_KEEP + 5; i++) {
     await later();
     await say('a', `m${i}`);
     if (i % 7) continue;
     const now = toDelta(await sync(store, id, 'b', null), haveOf(held));
     expect(now.partial).toBe(true);
-    expect(now.chat.length).toBeLessThanOrEqual(7);
-    held = { view: fromDelta(now, held)!, key: now.key };
+    expect(now.chat?.length ?? 0).toBeLessThanOrEqual(7);
+    held = { view: fromDelta(now, held)!, key: now.key, sig: now.sig };
   }
   const quiet = toDelta(await sync(store, id, 'b', null), haveOf(held));
-  held = { view: fromDelta(quiet, held)!, key: quiet.key };
+  held = { view: fromDelta(quiet, held)!, key: quiet.key, sig: quiet.sig };
   expect(held.view.chat).toHaveLength(CHAT_KEEP);
   expect(held.view.chat.map(brief)).toEqual((await chat('b')).map(brief));
   // Nothing new: the very same list, so nothing draws again.
@@ -78,12 +78,12 @@ test('the round is announced, the chat outlives a rematch, and deletion removes 
   expect(JSON.stringify(await store.exportPlayer('b'))).toContain('secret');
 
   const d = toDelta(await sync(store, id, 'a', null));
-  const held = { view: fromDelta(d, null)!, key: d.key };
+  const held = { view: fromDelta(d, null)!, key: d.key, sig: d.sig };
   await deleteAccount(store, 'b');
   const after = toDelta(await sync(store, id, 'a', null), haveOf(held));
   // Everything is sent afresh, so the deleted message also goes from the phones that already had it.
   expect(after.partial).toBeUndefined();
-  expect(after.chat.map(brief)).toEqual(['joined', 'started', 'ended', 'left']);
+  expect(after.chat!.map(brief)).toEqual(['joined', 'started', 'ended', 'left']);
   expect(JSON.stringify((await store.load(id))!.state)).not.toMatch(/secret|N-b/);
 });
 
