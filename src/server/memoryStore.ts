@@ -142,6 +142,7 @@ export class MemoryStore implements Store {
       activeLobbies: active.map((s) => ({ lobbyId: s.id, status: s.status, ...s.players.find((p) => p.id === userId) })),
       currentLocation: active.flatMap((s) => s.locations[userId] ?? []),
       powerups: active.flatMap((s) => s.powerups.filter((u) => u.userId === userId)),
+      chatMessages: active.flatMap((s) => (s.chat ?? []).filter((m) => m.kind !== 'system' && m.userId === userId)),
       replaySamples: [...this.replays.values()].flatMap((r) =>
         r.samples.filter((s) => s.userId === userId).map((s) => ({ lobbyId: r.meta.lobbyId, round: r.meta.round, ...s }))),
     };

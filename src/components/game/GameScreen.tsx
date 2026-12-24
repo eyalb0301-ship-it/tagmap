@@ -12,6 +12,7 @@ import { Button, IconButton } from '../ui/Button';
 import { GpsMeter } from '../ui/GpsMeter';
 import { spring } from '../ui/motion';
 import { Confirm, Sheet } from '../ui/Sheet';
+import { ChatButton } from '../chat/ChatButton';
 import { LabSheet } from '../demo/LabSheet';
 import { ActionSheet } from './ActionSheet';
 import { currentAlert, useEventFeed, type IslandAlert } from './alerts';
@@ -136,6 +137,7 @@ export function GameScreen({ src }: { src: GameSource }) {
         <MapCredit className="pointer-events-auto -mb-1 w-full max-w-md px-2" />
         <div className="flex w-full max-w-md items-end justify-between">
           <div className="pointer-events-auto flex gap-2">
+            {src.chat && <ChatButton {...src.chat} />}
             {demo && (
               <>
                 <IconButton label={t(demo.paused ? 'resume' : 'pause')} onClick={() => demo.setPaused(!demo.paused)}>{demo.paused ? <Play size={20} /> : <Pause size={20} />}</IconButton>

@@ -119,7 +119,12 @@ export class SupabaseStore implements Store {
   }
 
   async exportPlayer(userId: string) {
-    return ok(await this.db.rpc('export_player', { p_user: userId }));
+    const [data, games] = await Promise.all([
+      this.db.rpc('export_player', { p_user: userId }),
+      this.lobbiesOf(userId).then((ids) => Promise.all(ids.map((id) => this.load(id)))),
+    ]);
+    const chatMessages = games.flatMap((g) => (g?.state.chat ?? []).filter((m) => m.kind !== 'system' && m.userId === userId));
+    return { ...ok(data), chatMessages };
   }
 
   async deletePlayer(userId: string) {

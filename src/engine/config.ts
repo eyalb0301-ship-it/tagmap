@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CHAT_MAX, QUICK } from './chat';
 import type { GameConfig, GameMode, LatLng, PowerupType, Role } from './types';
 
 /** Numbers the host does not edit. Demo rounds run on a faster clock so every mechanic shows up in minutes. */
@@ -213,5 +214,7 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('start') }),
   z.object({ type: z.literal('end') }),
   z.object({ type: z.literal('rematch') }),
+  z.object({ type: z.literal('chat'), text: z.string().max(CHAT_MAX) }),
+  z.object({ type: z.literal('chat_quick'), quick: z.enum(QUICK) }),
   z.object({ type: z.literal('leave') }),
 ]);

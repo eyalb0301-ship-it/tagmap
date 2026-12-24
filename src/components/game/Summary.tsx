@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { clock, errorKey, formatDistance, useT, type Key } from '@/i18n';
 import { cue } from '@/lib/sound';
 import { toast } from '@/store/toasts';
+import { ChatButton } from '../chat/ChatButton';
 import { Button, ButtonLink } from '../ui/Button';
 import { Group, Row } from '../ui/controls';
 import { spring } from '../ui/motion';
@@ -28,6 +29,7 @@ export function Summary({ src }: { src: GameSource }) {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-6 px-safe pt-safe pb-safe" style={{ background: `radial-gradient(34rem 22rem at 50% 0, ${glow}, transparent)` }}>
+      {src.chat && <div className="-mb-17 flex h-14 items-center justify-end"><ChatButton {...src.chat} wide /></div>}
       <motion.header initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring} className="pt-14 text-center">
         <Trophy size={46} strokeWidth={1.7} aria-hidden className={`mx-auto mb-4 ${color}`} />
         <h1 className={`text-[2.5rem] font-bold ${color}`}>{t(v.winner === null ? 'noWinner' : hiderWin ? 'wonHiders' : 'wonSeekers')}</h1>

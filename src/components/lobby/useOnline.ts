@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { fromDelta, type GameAction, type PlayerView, type ViewDelta } from '@/engine';
+import { fromDelta, haveOf, type GameAction, type PlayerView, type ViewDelta } from '@/engine';
 import { api, ApiFailure, getSupabase } from '@/lib/api';
 import { useGps } from '@/lib/hooks';
 import { compactFix, PositionGate } from '@/lib/positionGate';
@@ -28,7 +28,7 @@ export function useOnline(id: string): OnlineState {
   // The sensor runs only during a round. Leaving or finishing switches it off.
   const gps = useGps(!!live && !gone);
 
-  /** What the server knows we have. Reset by any answer that did not come through sync. */
+  /** The last full picture, so the server only has to send what came after it. */
   const held = useRef<{ view: PlayerView; key: string } | null>(null);
   const realtime = useRef(false);
 
@@ -80,7 +80,7 @@ export function useOnline(id: string): OnlineState {
       const base = held.current;
       try {
         const d = await api<ViewDelta>('POST', `/api/lobbies/${id}/sync`, {
-          ...(fix ? { position: compactFix(fix) } : {}), ...(base ? { have: { key: base.key, event: base.view.events.at(-1)?.id ?? 0 } } : {}),
+          ...(fix ? { position: compactFix(fix) } : {}), ...(base ? { have: haveOf(base) } : {}),
         });
         if (fix) gate.sent(fix, Date.now());
         // An action's answer may have arrived in between; then this one was built on something we no longer hold.
@@ -139,8 +139,9 @@ export function useOnline(id: string): OnlineState {
   }, [id, meId, gone]);
 
   const act = useCallback(async (a: GameAction) => {
-    const v = await api<PlayerView | null>('POST', `/api/lobbies/${id}/action`, a);
-    if (v && 'now' in v) accept(v);
+    const d = await api<ViewDelta | { ok: true }>('POST', `/api/lobbies/${id}/action`, a);
+    const v = 'now' in d ? fromDelta(d, null) : null;
+    if (v) accept(v, (d as ViewDelta).key);
   }, [id, accept]);
   const leave = useCallback(() => {
     setGone('left');

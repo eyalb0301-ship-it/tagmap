@@ -11,6 +11,7 @@ import { useGpsCheck, useLowBattery } from '@/lib/hooks';
 import { copyText } from '@/lib/share';
 import { toast } from '@/store/toasts';
 import type { GameSource } from '../game/types';
+import { ChatButton } from '../chat/ChatButton';
 import { Button } from '../ui/Button';
 import { Group, Row, RowButton, RowDuration, RowSlider, RowSwitch, Segmented } from '../ui/controls';
 import { GpsMeter } from '../ui/GpsMeter';
@@ -75,7 +76,7 @@ export function Lobby({ src }: { src: GameSource }) {
   const ready = n.hider > 0 && n.seeker > 0;
 
   return (
-    <Screen title={t('lobbyTitle')} back={() => setLeaving(true)}>
+    <Screen title={t('lobbyTitle')} back={() => setLeaving(true)} aside={src.chat && <ChatButton {...src.chat} wide />}>
       <section className="card p-5 text-center">
         <p className="text-[0.875rem] text-secondary">{t('codeLabel')}</p>
         <button type="button" onClick={copy} dir="ltr" aria-label={`${v.code}. ${t('copyLink')}`} className="num my-1 text-[2.875rem] leading-tight font-bold tracking-[0.16em] ps-[0.16em]">{v.code}</button>

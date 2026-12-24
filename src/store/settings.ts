@@ -8,6 +8,7 @@ interface Settings {
   lang: Lang;
   sound: boolean;
   vibration: boolean;
+  chatMuted: boolean;
   newsReminder: boolean;
   newsRead: string[];
   installDismissed: boolean;
@@ -22,7 +23,7 @@ interface Settings {
 export const useSettings = create<Settings>()(
   persist(
     (set) => ({
-      lang: 'he', sound: true, vibration: true, newsReminder: false, newsRead: [], installDismissed: false, played: false, since: 0,
+      lang: 'he', sound: true, vibration: true, chatMuted: false, newsReminder: false, newsRead: [], installDismissed: false, played: false, since: 0,
       set: (p) => set(p),
     }),
     { name: SETTINGS_KEY, skipHydration: true, partialize: ({ set: _, ...s }) => s },

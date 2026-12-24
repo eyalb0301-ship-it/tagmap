@@ -195,6 +195,15 @@ export interface GameEvent {
   data: { userId?: string; name?: string; targetId?: string; target?: string; count?: number; powerup?: PowerupType; winner?: Role; label?: string };
 }
 
+export type QuickMessage = 'coming' | 'careful' | 'spotted' | 'wait' | 'where';
+
+/** Quick messages and notices are stored as codes, so everyone reads them in their own language. */
+export type ChatNote = { id: number; at: number } & (
+  | { kind: 'text'; userId: string; name: string; role: Role; text: string }
+  | { kind: 'quick'; userId: string; name: string; role: Role; quick: QuickMessage }
+  | { kind: 'system'; what: 'joined' | 'left' | 'started' | 'caught' | 'ended'; name?: string; target?: string; winner?: Role }
+);
+
 export interface ReplaySample {
   userId: string;
   lat: number;
@@ -249,6 +258,9 @@ export interface GameState {
   lastTickAt: number;
   events: GameEvent[];
   nextEventId: number;
+  /** Missing in games that began before there was a chat. */
+  chat?: ChatNote[];
+  chatSeq?: number;
   /** Who started this round. Fixed at kick-off, so leaving early does not erase you from the replay. */
   roster: { id: string; nickname: string; initialRole: Role }[];
   /** Frozen when the round ends. */
@@ -269,6 +281,8 @@ export type GameAction =
   | { type: 'start' }
   | { type: 'end' }
   | { type: 'rematch' }
+  | { type: 'chat'; text: string }
+  | { type: 'chat_quick'; quick: QuickMessage }
   | { type: 'leave' };
 
 export interface PositionFix extends LatLng {
@@ -291,7 +305,9 @@ export type GameErrorCode =
   | 'flare_range'
   | 'lobby_full'
   | 'need_both_teams'
-  | 'already_started';
+  | 'already_started'
+  | 'chat_empty'
+  | 'chat_fast';
 
 export class GameError extends Error {
   constructor(public code: GameErrorCode) {

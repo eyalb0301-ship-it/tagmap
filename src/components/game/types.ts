@@ -14,6 +14,8 @@ export interface GameSource {
   replayHref: string | null;
   gps?: { status: GpsStatus; accuracy: number };
   offline?: boolean;
+  /** Real games only. */
+  chat?: { unread: number; open: () => void };
   demo?: {
     game: DemoGame;
     speed: number;

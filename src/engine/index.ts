@@ -4,5 +4,6 @@ export * from './ids';
 export * from './config';
 export * from './engine';
 export * from './view';
+export * from './chat';
 export * from './gps';
 export * from './delta';

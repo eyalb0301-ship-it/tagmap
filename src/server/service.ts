@@ -8,7 +8,7 @@ import type { Store } from './store';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** What other players must hear about right away, rather than on their next poll. */
-const pulse = (s: GameState) => [s.status, s.round, s.nextEventId, s.hostId, s.players.map((p) => p.id + p.role).join(), JSON.stringify(s.config)].join('|');
+const pulse = (s: GameState) => [s.status, s.round, s.nextEventId, s.chatSeq, s.hostId, s.players.map((p) => p.id + p.role).join(), JSON.stringify(s.config)].join('|');
 
 /** Load → advance the clock → apply → compare-and-swap, retried if another player got in first. */
 async function mutate(store: Store, id: string, fn: (s: GameState, ctx: Ctx) => boolean | void): Promise<GameState> {

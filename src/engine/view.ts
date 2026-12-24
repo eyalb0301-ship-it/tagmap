@@ -6,7 +6,7 @@ import { tuningFor } from './config';
 import { activeMission, boundaryAt, freeHiders, getPlayer, isFreeHider } from './engine';
 import { haversine } from './geo';
 import type {
-  EndReason, GameConfig, GameEvent, GameMode, GameState, LatLng, LobbyStatus, Mission, Player, PlayerPowerup, PlayerStats, Role, SummaryRow,
+  ChatNote, EndReason, GameConfig, GameEvent, GameMode, GameState, LatLng, LobbyStatus, Mission, Player, PlayerPowerup, PlayerStats, Role, SummaryRow,
 } from './types';
 
 export type PinReason = 'self' | 'team' | 'penalty' | 'exposed' | 'outside' | 'flare' | 'lookout' | 'sight' | 'debug';
@@ -80,6 +80,8 @@ export interface PlayerView {
   abilities: { revealReadyAt: number; freezeReadyAt: number; revealBoosts: number; revealCooldownS: number; freezeCooldownS: number } | null;
   penaltyUntil: number;
   events: Omit<GameEvent, 'audience'>[];
+  /** Players only. */
+  chat: ChatNote[];
   summary: SummaryRow[] | null;
 }
 
@@ -177,6 +179,7 @@ export function viewFor(s: GameState, userId: string | null, now: number, opts: 
       : null,
     penaltyUntil: s.penaltyUntil,
     events: s.events.filter((e) => canSeeEvent(e, me, god)).slice(-120).map(({ id, at, type, data }) => ({ id, at, type, data })),
+    chat: me ? (s.chat ?? []) : [],
     summary: s.summary,
   };
 }

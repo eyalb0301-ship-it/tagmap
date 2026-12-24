@@ -4,6 +4,7 @@
  * Functions mutate the GameState they are given (callers clone if they need to) and take time and
  * randomness through `Ctx`, so the server, the browser demo and the tests all run the same rules.
  */
+import { announce, author, chatTimes, chatWait, cleanChat, forgetChat, post } from './chat';
 import { POWERUP_ROLES, powerupsForRole, tuningFor } from './config';
 import { angleDiff, bearing, destination, haversine, inZone, lerpPoint, pastBoundary, randomInBoundary, randomInDisc, zoneCircle, type Rng } from './geo';
 import { secureRng, uuid } from './ids';
@@ -107,6 +108,8 @@ export function addPlayer(
     joinedAt: ctx.now, lastSeenAt: ctx.now, ...freshPlayerRound(),
   };
   s.players.push(player);
+  // The host's own arrival is no news.
+  if (s.players.length > 1) announce(s, ctx.now, { what: 'joined', name: p.nickname });
   return player;
 }
 
@@ -121,6 +124,7 @@ export function removePlayer(s: GameState, userId: string, ctx: Ctx) {
   s.decoys = s.decoys.filter((d) => d.userId !== userId);
   s.powerups = s.powerups.filter((u) => u.userId !== userId);
   if (s.hostId === userId) s.hostId = (s.players.find((x) => !x.isBot) ?? s.players[0])?.id ?? '';
+  announce(s, ctx.now, { what: 'left', name: p.nickname });
   if (isRunning(s)) {
     emit(s, ctx, 'player_left', 'all', { name: p.nickname });
     checkWin(s, ctx);
@@ -134,6 +138,7 @@ export function forgetPlayer(s: GameState, userId: string, ctx: Ctx) {
   s.roster = s.roster.filter((p) => p.id !== userId);
   s.summary = s.summary?.filter((p) => p.id !== userId) ?? null;
   s.outbox = s.outbox.filter((x) => x.userId !== userId);
+  forgetChat(s, userId, name);
   for (const e of s.events) {
     if (e.data.userId === userId || e.data.name === name) e.data = { ...e.data, userId: undefined, name: '—' };
     if (e.data.targetId === userId) e.data = { ...e.data, targetId: undefined, target: '—' };
@@ -577,6 +582,13 @@ export function act(s: GameState, userId: string, a: GameAction, ctx: Ctx) {
       host();
       if (s.status !== 'ended') throw new GameError('wrong_status');
       return rematch(s);
+    case 'chat':
+    case 'chat_quick': {
+      const text = a.type === 'chat' ? cleanChat(a.text) : '';
+      if (a.type === 'chat' && !text) throw new GameError('chat_empty');
+      if (chatWait(chatTimes(s.chat ?? [], userId), ctx.now) > 0) throw new GameError('chat_fast');
+      return post(s, ctx.now, a.type === 'chat' ? { kind: 'text', ...author(me), text } : { kind: 'quick', ...author(me), quick: a.quick });
+    }
     case 'leave':
       return removePlayer(s, userId, ctx);
   }
@@ -591,6 +603,7 @@ function start(s: GameState, ctx: Ctx) {
   s.lastTickAt = ctx.now;
   s.roster = s.players.map((p) => ({ id: p.id, nickname: p.nickname, initialRole: p.initialRole }));
   emit(s, ctx, 'round_started', 'all');
+  announce(s, ctx.now, { what: 'started' });
 }
 
 function rematch(s: GameState) {
@@ -670,6 +683,7 @@ function catchHider(s: GameState, me: Player, targetId: string, ctx: Ctx) {
   s.reveals = s.reveals.filter((r) => r.targetUserId !== target.id);
   s.decoys = s.decoys.filter((d) => d.userId !== target.id);
   emit(s, ctx, 'catch', 'all', { userId: me.id, name: me.nickname, targetId: target.id, target: target.nickname });
+  announce(s, ctx.now, { what: 'caught', name: me.nickname, target: target.nickname });
   checkWin(s, ctx);
 }
 
@@ -751,4 +765,5 @@ export function finish(s: GameState, ctx: Ctx, winner: Role | null, reason: EndR
   for (const m of s.missions) if (m.status === 'pending' || m.status === 'holding') m.status = 'failed';
   for (const p of s.players) Object.assign(p, { freeze: null, isRunning: false, outsideSince: null, zoneId: null });
   emit(s, ctx, 'round_ended', 'all', winner ? { winner } : {});
+  announce(s, ctx.now, { what: 'ended', ...(winner ? { winner } : {}) });
 }

@@ -47,6 +47,7 @@ const SOUNDS = {
   bad: [[330, 0, 0.3, 'sawtooth', 0.08, 180], [247, 0.28, 0.5, 'sawtooth', 0.08, 120]],
   mission: [[587, 0, 0.14], [587, 0.2, 0.14]],
   flare: [[300, 0, 0.6, 'sawtooth', 0.05, 1900]],
+  message: [[1047, 0, 0.09, 'sine', 0.09], [1397, 0.08, 0.16, 'sine', 0.08]],
   end: [[523, 0, 0.2, 'triangle'], [659, 0.18, 0.2, 'triangle'], [784, 0.36, 0.2, 'triangle'], [1047, 0.54, 0.7, 'triangle']],
 } satisfies Record<string, Note[]>;
 export type SoundName = keyof typeof SOUNDS;
