@@ -6,11 +6,12 @@ import { nicknameSchema } from '@/engine';
 import { errorKey, useT, type Key } from '@/i18n';
 import { ageOn, COUNTRIES, minAgeFor } from '@/lib/age';
 import { api, ApiFailure } from '@/lib/api';
+import { ensureLocation } from '@/store/location';
 import { isAgeBlocked, onSessionReady, useSession } from '@/store/session';
 import { useSettings } from '@/store/settings';
 import { toast } from '@/store/toasts';
 import { Button, ButtonLink } from '../ui/Button';
-import { ensureLocation, LocationPrompt } from '../ui/LocationPrompt';
+import { LocationPrompt } from '../ui/LocationPrompt';
 import { Screen } from '../ui/Screen';
 import { Skeleton } from '../ui/controls';
 

@@ -69,8 +69,8 @@ function Setup({ opts, set, onStart }: { opts: DemoOptions; set: (o: DemoOptions
             try {
               patch({ center: await locateOnce(), ...DEMO_SIZE.circle });
               setHere(true);
-            } catch {
-              toast(t('gps_unavailable'), 'bad');
+            } catch (e) {
+              toast(t((e as { code?: number }).code === 1 ? 'gps_denied' : 'gps_unavailable'), 'bad');
             }
             setLocating(false);
           }}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { GpsFilter, type PositionFix } from '@/engine';
+import { useLocationAccess } from '@/store/location';
 
 export type GpsStatus = 'idle' | 'waiting' | 'ok' | 'weak' | 'lost' | 'denied' | 'unavailable' | 'insecure';
 
@@ -40,6 +41,8 @@ export function useGps(enabled: boolean) {
     if (fix.current) fn(fix.current);
     return () => void watchers.current.delete(fn);
   }, []);
+  // Location allowed after a refusal: start over, or the refused sensor would stay silent.
+  const allowed = useLocationAccess((s) => s.access === 'granted');
   useEffect(() => {
     fix.current = null;
     if (!enabled) return setStatus('idle');
@@ -92,7 +95,7 @@ export function useGps(enabled: boolean) {
       gone = true;
       stop();
     };
-  }, [enabled]);
+  }, [enabled, allowed]);
   return { fix, status, accuracy, watch };
 }
 

@@ -9,13 +9,14 @@ import { api } from '@/lib/api';
 import type { HostPreset } from '@/lib/contracts';
 import { useGpsCheck, useLowBattery } from '@/lib/hooks';
 import { copyText } from '@/lib/share';
+import { openLocationPrompt, useLocationAccess } from '@/store/location';
 import { toast } from '@/store/toasts';
 import type { GameSource } from '../game/types';
 import { ChatButton } from '../chat/ChatButton';
 import { Button } from '../ui/Button';
 import { Group, Row, RowButton, RowDuration, RowSlider, RowSwitch, Segmented } from '../ui/controls';
 import { GpsMeter } from '../ui/GpsMeter';
-import { LocationPrompt, openLocationPrompt, useLocationAccess } from '../ui/LocationPrompt';
+import { LocationPrompt } from '../ui/LocationPrompt';
 import { Screen } from '../ui/Screen';
 import { Confirm, Sheet } from '../ui/Sheet';
 import { AreaEditor, AreaPreview } from './AreaMap';
@@ -158,7 +159,7 @@ export function Lobby({ src }: { src: GameSource }) {
           <Button className="w-full" onClick={copy}><Copy size={18} aria-hidden /><span dir="ltr" className="truncate text-[0.875rem]">{link}</span></Button>
         </div>
       </Sheet>
-      <LocationPrompt auto />
+      <LocationPrompt auto link={link} />
       <Confirm open={leaving} onClose={() => setLeaving(false)} title={t('leave')} body={t('leaveConfirm')} action={t('leave')} onConfirm={src.leave} />
       <Confirm open={!!kick} onClose={() => setKick(null)} title={t('kick', { name: kick?.nickname ?? '' })} action={t('kick', { name: kick?.nickname ?? '' })} onConfirm={() => kick && void run({ type: 'kick', userId: kick.id })} />
     </Screen>
@@ -231,7 +232,7 @@ function GpsCard({ access }: { access: string }) {
       {status !== 'idle'
         ? <div role="status">{status === 'ok' || status === 'weak' ? <GpsMeter accuracy={accuracy} detail /> : <p className="flex items-center gap-2 font-medium text-warning"><Satellite size={18} className="shrink-0" aria-hidden />{t(`gps_${status}`)}</p>}</div>
         : <Button size="sm" onClick={() => setTest(true)}><Satellite size={18} aria-hidden />{t('gpsCheck')}</Button>}
-      {status === 'denied' && <Button size="sm" onClick={openLocationPrompt}><MapPin size={18} aria-hidden />{t('locAllow')}</Button>}
+      {status === 'denied' && <Button size="sm" onClick={() => openLocationPrompt(true)}><MapPin size={18} aria-hidden />{t('locAllow')}</Button>}
     </section>
   );
 }

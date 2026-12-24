@@ -79,7 +79,7 @@ export function AreaEditor({ config, onDone, onCancel }: { config: GameConfig; o
           <MapCredit className="pointer-events-auto" />
           <IconButton
             label={t('myLocation')} className="pointer-events-auto"
-            onClick={() => locateOnce().then((center) => { patch({ center, outline: undefined }); ctl?.fit({ center, radiusM: draft.radiusM }, draft.radiusM, { top: 150, bottom: 300, left: 24, right: 24 }); }, () => toast(t('areaHere'), 'bad'))}
+            onClick={() => locateOnce().then((center) => { patch({ center, outline: undefined }); ctl?.fit({ center, radiusM: draft.radiusM }, draft.radiusM, { top: 150, bottom: 300, left: 24, right: 24 }); }, (e: { code?: number }) => toast(t(e.code === 1 ? 'gps_denied' : 'areaHere'), 'bad'))}
           >
             <LocateFixed size={21} />
           </IconButton>

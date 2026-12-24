@@ -8,8 +8,10 @@ import { errorKey, useT } from '@/i18n';
 import { useClock, useLowBattery, useWakeLock } from '@/lib/hooks';
 import type { MapController } from '@/lib/map/controller';
 import { buzz, sfx } from '@/lib/sound';
+import { openLocationPrompt } from '@/store/location';
 import { Button, IconButton } from '../ui/Button';
 import { GpsMeter } from '../ui/GpsMeter';
+import { LocationPrompt } from '../ui/LocationPrompt';
 import { spring } from '../ui/motion';
 import { Confirm, Sheet } from '../ui/Sheet';
 import { ChatButton } from '../chat/ChatButton';
@@ -41,6 +43,12 @@ export function GameScreen({ src }: { src: GameSource }) {
     const id = setTimeout(() => setBatterySeen(true), 7000);
     return () => clearTimeout(id);
   }, [warnBattery]);
+
+  // Without a location there is no game, so the way to unblock it opens by itself.
+  const blocked = src.gps?.status === 'denied';
+  useEffect(() => {
+    if (blocked && live) openLocationPrompt(true);
+  }, [blocked, live]);
 
   const [ctl, setCtl] = useState<MapController | null>(null);
   const [follow, setFollow] = useState(true);
@@ -206,6 +214,7 @@ export function GameScreen({ src }: { src: GameSource }) {
         action={typeof ask === 'object' && ask ? t('kick', { name: ask.name }) : ''} onConfirm={() => typeof ask === 'object' && ask && void run({ type: 'kick', userId: ask.kick })}
       />
       {demo && <LabSheet open={lab} onClose={() => openLab(false)} game={demo.game} />}
+      {src.gps && <LocationPrompt link={`${location.origin}/j/${v.code}`} />}
     </main>
   );
 }
