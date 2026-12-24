@@ -7,7 +7,7 @@ import { LIMITS, PRESETS, suggestedSeekers, type GameAction, type GameConfig, ty
 import { errorKey, formatDistance, useT } from '@/i18n';
 import { api } from '@/lib/api';
 import type { HostPreset } from '@/lib/contracts';
-import { useGps, useLowBattery } from '@/lib/hooks';
+import { useGpsCheck, useLowBattery } from '@/lib/hooks';
 import { copyText } from '@/lib/share';
 import { toast } from '@/store/toasts';
 import type { GameSource } from '../game/types';
@@ -29,6 +29,7 @@ export function Lobby({ src }: { src: GameSource }) {
   const [leaving, setLeaving] = useState(false);
   const [kick, setKick] = useState<{ id: string; nickname: string } | null>(null);
   const [starting, setStarting] = useState(false);
+  const access = useLocationAccess((s) => s.access);
   const c = draft ?? v.config;
 
   const run = async (a: GameAction) => {
@@ -131,7 +132,7 @@ export function Lobby({ src }: { src: GameSource }) {
         <RowSlider disabled={!host} title={t('maxPlayers')} value={c.maxPlayers} min={Math.max(2, v.players.length)} max={LIMITS.maxPlayers[1]} step={1} format={String} onChange={(maxPlayers) => patch({ maxPlayers })} />
       </Group>
 
-      <GpsCard />
+      <GpsCard key={access} access={access} />
 
       <div className="grid gap-3">
         {!ready && <p className="text-center text-[0.875rem] text-secondary">{t('needTeams')}</p>}
@@ -216,12 +217,11 @@ function Presets({ config, apply }: { config: GameConfig; apply: (p: Partial<Gam
 }
 
 /** Lets everyone settle the permission prompt before the clock is running. The position stays on the phone. */
-function GpsCard() {
+function GpsCard({ access }: { access: string }) {
   const { t } = useT();
-  const [test, setTest] = useState(false);
-  const access = useLocationAccess((s) => s.access);
+  const [test, setTest] = useState(access === 'denied');
   // Once allowed, the check runs by itself.
-  const { status, accuracy } = useGps(test || access === 'granted');
+  const { status, accuracy } = useGpsCheck(test || access === 'granted');
   const battery = useLowBattery();
   return (
     <section className="card grid gap-3 p-4">

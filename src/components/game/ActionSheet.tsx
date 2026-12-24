@@ -5,12 +5,13 @@ import { Hand, Rabbit, Radar, Snowflake, Zap, type LucideIcon } from 'lucide-rea
 import { useState, type ReactNode, type Ref } from 'react';
 import type { PlayerPowerup, PlayerView } from '@/engine';
 import { useT } from '@/i18n';
+import { useClock } from '@/lib/hooks';
 import { press, spring } from '../ui/motion';
 import { POWERUP_UI } from './powerups';
 
 interface Props {
   v: PlayerView;
-  now: number;
+  clock: () => number;
   innerRef: Ref<HTMLDivElement>;
   onReveal: () => void;
   onFreeze: () => void;
@@ -21,7 +22,7 @@ interface Props {
   details: ReactNode;
 }
 
-export function ActionSheet({ v, now, innerRef, onReveal, onFreeze, onCatch, onPowerup, sprint, details }: Props) {
+export function ActionSheet({ v, clock, innerRef, onReveal, onFreeze, onCatch, onPowerup, sprint, details }: Props) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   const me = v.me;
@@ -42,9 +43,9 @@ export function ActionSheet({ v, now, innerRef, onReveal, onFreeze, onCatch, onP
       <div className="grid gap-3.5 px-4">
         {me?.role === 'seeker' && a && (
           <div className="grid grid-cols-3 gap-2.5">
-            <Ability icon={Radar} label={t('reveal')} tag={a.revealBoosts > 0 ? t('boosted') : undefined} readyAt={a.revealReadyAt} total={a.revealCooldownS} now={now} disabled={!live} onClick={onReveal} />
-            <Ability icon={Snowflake} label={t('freeze')} readyAt={a.freezeReadyAt} total={a.freezeCooldownS} now={now} disabled={!live} onClick={onFreeze} />
-            <Ability icon={Hand} label={t('catch')} solid readyAt={0} total={1} now={now} disabled={!live} onClick={onCatch} />
+            <Ability icon={Radar} label={t('reveal')} tag={a.revealBoosts > 0 ? t('boosted') : undefined} readyAt={a.revealReadyAt} total={a.revealCooldownS} clock={clock} disabled={!live} onClick={onReveal} />
+            <Ability icon={Snowflake} label={t('freeze')} readyAt={a.freezeReadyAt} total={a.freezeCooldownS} clock={clock} disabled={!live} onClick={onFreeze} />
+            <Ability icon={Hand} label={t('catch')} solid readyAt={0} total={1} clock={clock} disabled={!live} onClick={onCatch} />
           </div>
         )}
         {me?.role === 'hider' && (
@@ -83,11 +84,12 @@ export function ActionSheet({ v, now, innerRef, onReveal, onFreeze, onCatch, onP
 const R = 45;
 const C = 2 * Math.PI * R;
 
-function Ability({ icon: Icon, label, tag, readyAt, total, now, disabled, solid, onClick }: {
-  icon: LucideIcon; label: string; tag?: string; readyAt: number; total: number; now: number; disabled: boolean; solid?: boolean; onClick: () => void;
+function Ability({ icon: Icon, label, tag, readyAt, total, clock, disabled, solid, onClick }: {
+  icon: LucideIcon; label: string; tag?: string; readyAt: number; total: number; clock: () => number; disabled: boolean; solid?: boolean; onClick: () => void;
 }) {
   const { t } = useT();
-  const left = Math.max(0, readyAt - now);
+  // The ring moves while it refills. Ready buttons have nothing to redraw.
+  const left = Math.max(0, readyAt - useClock(clock, (n) => Math.max(0, readyAt - n)));
   const wait = left > 0;
   return (
     <motion.button

@@ -37,6 +37,8 @@ interface Live {
   spec: MarkerSpec;
   at: LatLng;
   key: string;
+  /** Drawn size of a ground-sized marker. */
+  px?: number;
 }
 
 interface Area {
@@ -67,6 +69,9 @@ export class MapController {
   private last = 0;
   private tilesSeen = false;
   private topoDrawn = false;
+  /** What each source holds now, so unchanged shapes never reach the GPU again. */
+  private drawn = new Map<string, string>();
+  private area: { config: Area['config']; radiusM: number; next: number | null } | null = null;
 
   private constructor(private lib: Lib, el: HTMLElement, private center: LatLng, lang: Lang, zoom: number, font: string) {
     this.map = new lib.Map({
@@ -85,7 +90,9 @@ export class MapController {
       if (!this.tilesSeen) this.drawTopo();
       else if (process.env.NODE_ENV !== 'production') console.warn('[map]', e.error?.message);
     });
-    this.raf = requestAnimationFrame(this.frame);
+    this.map.on('move', this.onMove);
+    // A drag or an animation held the camera; catch up with the player afterwards.
+    this.map.on('moveend', this.wake);
   }
 
   static async create(el: HTMLElement, center: LatLng, lang: Lang, zoom = 16) {
@@ -159,7 +166,11 @@ export class MapController {
   }
 
   private set(id: SourceId | 'topo', features: Feature[]) {
-    (this.map.getSource(id) as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features });
+    const source = this.map.getSource(id) as GeoJSONSource | undefined;
+    const next = JSON.stringify(features);
+    if (!source || (this.drawn.get(id) ?? '[]') === next) return;
+    this.drawn.set(id, next);
+    source.setData({ type: 'FeatureCollection', features });
   }
 
   /** No street tiles: draw plausible ground instead, so distance and direction still read. */
@@ -179,6 +190,10 @@ export class MapController {
   }
 
   setArea(a: Area) {
+    const was = this.area;
+    const next = a.nextRadiusM ?? null;
+    if (was && was.config === a.config && was.radiusM === a.radiusM && was.next === next) return;
+    this.area = { config: a.config, radiusM: a.radiusM, next };
     this.whenReady(() => {
       const ring = boundaryRing(a.config, a.radiusM);
       this.set('boundary', [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: ring } }]);
@@ -212,7 +227,7 @@ export class MapController {
     this.setCircles('reveals', v.reveals);
     this.setCircles('mission', v.mission ? [v.mission] : []);
     this.setCircles('flares', v.flares.map((f) => ({ center: f, radiusM: f.radiusM })));
-    this.setPrints(v.footprints.map((f) => ({ ...f, o: Math.max(0.3, Math.min(1, (f.expiresAt - v.now) / 45_000)) * (f.decoy ? 0.55 : 1) })));
+    this.setPrints(v.footprints.map((f) => ({ ...f, o: +(Math.max(0.3, Math.min(1, (f.expiresAt - v.now) / 45_000)) * (f.decoy ? 0.55 : 1)).toFixed(2) })));
     this.setMarkers([
       ...v.reveals.map((r) => ({ id: r.id, ...r.center, kind: 'radar' as const, radiusM: r.radiusM })),
       ...v.drops.map((d) => ({ ...d, kind: 'drop' as const })),
@@ -256,7 +271,7 @@ export class MapController {
         this.live.set(s.id, l);
       }
       l.spec = s;
-      const key = [s.role, s.label, s.alert].join('|');
+      const key = keyOf(s);
       if (l.key !== key || !l.el.dataset.kind) {
         paint(l.el, s);
         l.key = key;
@@ -272,40 +287,85 @@ export class MapController {
       l.marker.remove();
       this.live.delete(id);
     }
+    this.onMove();
+    this.wake();
+  }
+
+  setMissionTag(label?: string) {
+    for (const l of this.live.values()) {
+      if (l.spec.kind !== 'mission' || l.spec.label === label) continue;
+      l.spec = { ...l.spec, label };
+      l.el.textContent = label ?? '';
+      l.key = keyOf(l.spec);
+    }
   }
 
   setFollow(on: boolean) {
     if (this.follow === on) return;
     this.follow = on;
     this.onFollowChange?.(on);
+    this.wake();
   }
 
-  private frame = (t: number) => {
-    this.raf = requestAnimationFrame(this.frame);
-    const dt = Math.min(0.2, (t - this.last) / 1000);
-    this.last = t;
-    const k = 1 - Math.exp(-dt / this.glide);
+  /** Ground-sized markers follow the zoom, and pulses outside the picture rest until they come back into it. */
+  private onMove = () => {
+    const { clientWidth: w, clientHeight: h } = this.map.getContainer();
     for (const l of this.live.values()) {
       const s = l.spec;
+      if (s.kind !== 'radar' && s.kind !== 'drop' && s.kind !== 'flare' && !s.alert) continue;
+      const c = this.map.project([l.at.lng, l.at.lat]);
+      let reach = 60;
       if (s.kind === 'radar') {
-        const c = this.map.project([s.lng, s.lat]);
         const e = destination(s, 90, s.radiusM!);
         const px = Math.round((this.map.project([e.lng, e.lat]).x - c.x) * 2);
-        if (l.el.offsetWidth !== px) l.el.style.width = l.el.style.height = `${px}px`;
+        if (l.px !== px) l.el.style.width = l.el.style.height = `${(l.px = px)}px`;
+        reach += px / 2;
       }
+      l.el.toggleAttribute('data-off', c.x < -reach || c.y < -reach || c.x > w + reach || c.y > h + reach);
+    }
+  };
+
+  private wake = () => {
+    if (this.raf) return;
+    this.last = performance.now();
+    this.raf = requestAnimationFrame(this.frame);
+  };
+
+  /** Glides markers and camera. Sleeps as soon as everything is in place; `wake` starts it again. */
+  private frame = (t: number) => {
+    this.raf = 0;
+    let busy = false;
+    const dt = Math.min(0.2, Math.max(0, (t - this.last) / 1000));
+    this.last = t;
+    const k = 1 - Math.exp(-dt / this.glide);
+    let moved = false;
+    for (const l of this.live.values()) {
+      const s = l.spec;
       const far = haversine(l.at, s);
-      if (far > 0.02) {
-        l.at = far > 120 ? { lat: s.lat, lng: s.lng } : { lat: l.at.lat + (s.lat - l.at.lat) * k, lng: l.at.lng + (s.lng - l.at.lng) * k };
+      if (far > 0) {
+        // The last 5 cm are far less than a pixel.
+        const jump = far > 120 || far < 0.05;
+        l.at = jump ? { lat: s.lat, lng: s.lng } : { lat: l.at.lat + (s.lat - l.at.lat) * k, lng: l.at.lng + (s.lng - l.at.lng) * k };
         l.marker.setLngLat([l.at.lng, l.at.lat]);
+        if (!jump) busy = true;
+        moved = true;
       }
+      // While the map moves on its own, `moveend` wakes this up again.
       if (this.follow && s.kind === 'self' && !this.map.isMoving()) {
         const c = this.map.getCenter();
         const d = haversine(c, l.at);
-        if (d > 0.3) this.map.setCenter(d > 1500 ? [l.at.lng, l.at.lat] : [c.lng + (l.at.lng - c.lng) * k, c.lat + (l.at.lat - c.lat) * k]);
+        if (d > 0.3) {
+          busy = true;
+          this.map.setCenter(d > 1500 ? [l.at.lng, l.at.lat] : [c.lng + (l.at.lng - c.lng) * k, c.lat + (l.at.lat - c.lat) * k]);
+        }
       }
     }
+    if (moved) this.onMove();
+    if (busy) this.raf ||= requestAnimationFrame(this.frame);
   };
 }
+
+const keyOf = (s: MarkerSpec) => [s.role, s.label, s.alert].join('|');
 
 const CLASS: Record<MarkerSpec['kind'], string> = { self: 'pin', player: 'pin', drop: 'drop', flare: 'flare', mission: 'mission-tag', goal: 'goal', radar: 'radar' };
 

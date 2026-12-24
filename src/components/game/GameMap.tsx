@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import type { LatLng, PlayerView } from '@/engine';
-import { useT } from '@/i18n';
+import { clock as fmt, useT } from '@/i18n';
+import { useClock } from '@/lib/hooks';
 import { MapController } from '@/lib/map/controller';
 
 /** Creates a map once and hands back its controller. Rebuilt only when the label language changes. */
@@ -44,7 +45,7 @@ interface Props {
   v: PlayerView;
   rangeM: number | null;
   goal: LatLng | null;
-  missionTag?: string;
+  clock: () => number;
   bottomInset: number;
   onTap?: (p: LatLng) => void;
   onReady: (c: MapController | null) => void;
@@ -52,7 +53,8 @@ interface Props {
   onOffline: () => void;
 }
 
-export function GameMap({ v, rangeM, goal, missionTag, bottomInset, onTap, onReady, onFollowChange, onOffline }: Props) {
+/** Memoised: a new alert or an opened sheet is no reason to touch the map. */
+export const GameMap = memo(function GameMap({ v, rangeM, goal, clock, bottomInset, onTap, onReady, onFollowChange, onOffline }: Props) {
   const { el, ctl } = useMap(v.me?.location ?? v.config.center, 17);
   const { t } = useT();
   const cb = useRef({ onReady, onFollowChange, onOffline });
@@ -75,7 +77,14 @@ export function GameMap({ v, rangeM, goal, missionTag, bottomInset, onTap, onRea
   useEffect(() => {
     ctl?.map.setPadding({ top: 70, bottom: bottomInset, left: 0, right: 0 });
   }, [ctl, bottomInset]);
-  useEffect(() => ctl?.setView(v, { rangeM, goal, missionTag }), [ctl, v, rangeM, goal, missionTag]);
+  const m = v.mission;
+  const tag = (now: number) => (m ? fmt(m.status === 'holding' ? m.startedHoldingAt! + m.holdS * 1000 - now : m.deadlineAt - now) : undefined);
+  const missionTag = tag(useClock(clock, tag));
+  const latestTag = useRef(missionTag);
+  latestTag.current = missionTag;
+  useEffect(() => ctl?.setView(v, { rangeM, goal, missionTag: latestTag.current }), [ctl, v, rangeM, goal]);
+  // The countdown changes one label, not the whole map.
+  useEffect(() => ctl?.setMissionTag(missionTag), [ctl, missionTag]);
 
   return <div ref={el} role="application" aria-label={t('area')} className="absolute inset-0 size-full bg-[#12151a]" />;
-}
+});

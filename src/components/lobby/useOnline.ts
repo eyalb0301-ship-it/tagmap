@@ -2,15 +2,18 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { GameAction, PlayerView, PositionFix } from '@/engine';
+import { fromDelta, type GameAction, type PlayerView, type ViewDelta } from '@/engine';
 import { api, ApiFailure, getSupabase } from '@/lib/api';
 import { useGps } from '@/lib/hooks';
+import { compactFix, PositionGate } from '@/lib/positionGate';
+import { nextSyncIn } from '@/lib/syncPace';
 import { useSession } from '@/store/session';
 import type { GameSource } from '../game/types';
 
 export type OnlineState = { state: 'loading' } | { state: 'gone'; code: string } | { state: 'ready'; src: GameSource };
 
-const EVERY = { setup: 2000, head_start: 1800, active: 1800, ended: 4000 };
+/** While waiting, how often to check whether the player started moving. No network involved. */
+const GLANCE_MS = 1800;
 
 /** Keeps one lobby in sync: sends my position, receives my filtered view, and refetches early when nudged over Realtime. */
 export function useOnline(id: string): OnlineState {
@@ -20,14 +23,21 @@ export function useOnline(id: string): OnlineState {
   const [offline, setOffline] = useState(false);
   const offset = useRef(0);
   const latest = useRef(0);
+  const current = useRef<PlayerView | null>(null);
   const live = view?.status === 'head_start' || view?.status === 'active';
   // The sensor runs only during a round. Leaving or finishing switches it off.
   const gps = useGps(!!live && !gone);
 
-  const accept = useCallback((v: PlayerView) => {
+  /** What the server knows we have. Reset by any answer that did not come through sync. */
+  const held = useRef<{ view: PlayerView; key: string } | null>(null);
+  const realtime = useRef(false);
+
+  const accept = useCallback((v: PlayerView, key: string | null = null) => {
     // Responses can overtake each other on mobile networks; never step back in time.
     if (v.now < latest.current) return;
     latest.current = v.now;
+    held.current = key ? { view: v, key } : null;
+    current.current = v;
     offset.current = v.now - Date.now();
     setOffline(false);
     setView(v);
@@ -40,8 +50,6 @@ export function useOnline(id: string): OnlineState {
     } else setOffline(true);
   }, []);
 
-  const status = useRef<keyof typeof EVERY>('setup');
-  status.current = view?.status ?? 'setup';
   const nudge = useRef<() => void>(() => {});
   useEffect(() => {
     if (gone) return;
@@ -49,7 +57,16 @@ export function useOnline(id: string): OnlineState {
     let timer: ReturnType<typeof setTimeout>;
     let busy = false;
     let again = false;
-    let sent: PositionFix | null = null;
+    let due = 0;
+    const gate = new PositionGate();
+    const hidden = () => document.visibilityState === 'hidden';
+    const wait = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (Date.now() >= due - 20 || (!hidden() && gate.worth(gps.fix.current, Date.now()))) void loop();
+        else wait();
+      }, Math.max(0, Math.min(GLANCE_MS, due - Date.now())));
+    };
     const loop = async () => {
       clearTimeout(timer);
       if (busy) {
@@ -57,18 +74,31 @@ export function useOnline(id: string): OnlineState {
         return;
       }
       busy = true;
-      // Only a new fix is worth sending; an old one would freeze a moving player in place.
-      const fix = gps.fix.current !== sent ? gps.fix.current : null;
+      const f = gps.fix.current;
+      // While frozen every step counts, so nothing is held back.
+      const fix = gate.worth(f, Date.now(), !!current.current?.me?.freeze) ? f : null;
+      const base = held.current;
       try {
-        accept(await api<PlayerView>('POST', `/api/lobbies/${id}/sync`, { position: fix }));
-        sent = fix ?? sent;
+        const d = await api<ViewDelta>('POST', `/api/lobbies/${id}/sync`, {
+          ...(fix ? { position: compactFix(fix) } : {}), ...(base ? { have: { key: base.key, event: base.view.events.at(-1)?.id ?? 0 } } : {}),
+        });
+        if (fix) gate.sent(fix, Date.now());
+        // An action's answer may have arrived in between; then this one was built on something we no longer hold.
+        const v = fromDelta(d, held.current === base ? base : null);
+        if (v) accept(v, d.key);
+        else {
+          held.current = null;
+          again = true;
+        }
       } catch (e) {
         if (!stop) fail(e);
       }
       busy = false;
       if (stop) return;
-      timer = setTimeout(loop, again ? 150 : EVERY[status.current]);
+      const v = current.current;
+      due = Date.now() + (again ? 150 : nextSyncIn(v, Date.now() + offset.current, { live: realtime.current, still: gate.still, hidden: hidden() }));
       again = false;
+      wait();
     };
     nudge.current = () => void loop();
     void loop();
@@ -92,9 +122,15 @@ export function useOnline(id: string): OnlineState {
       ch.on('broadcast', { event: 'changed' }, () => nudge.current())
         .on('presence', { event: 'join' }, () => nudge.current())
         .subscribe((s) => {
+          realtime.current = s === 'SUBSCRIBED';
           if (s === 'SUBSCRIBED') void ch.track({ at: Date.now() });
+          // Until it is back, ask at the old pace. Asking now also picks up anything missed.
+          else if (!stopped) nudge.current();
         });
-      off = () => void db.removeChannel(ch);
+      off = () => {
+        realtime.current = false;
+        void db.removeChannel(ch);
+      };
     });
     return () => {
       stopped = true;

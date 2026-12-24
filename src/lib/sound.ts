@@ -3,10 +3,16 @@ import { useSettings } from '@/store/settings';
 
 let ctx: AudioContext | null = null;
 
-/** Browsers only allow audio after a tap; Providers calls this on the first one. */
+let rest: ReturnType<typeof setTimeout> | undefined;
+/** Browsers only allow audio after a tap; Providers calls this on each one. Outside a game the audio hardware goes back off. */
 export function unlockAudio() {
   ctx ??= typeof AudioContext !== 'undefined' ? new AudioContext() : null;
   if (ctx?.state === 'suspended') void ctx.resume();
+  clearTimeout(rest);
+  // Later rather than now, because this tap may be the one that opens a game.
+  rest = setTimeout(() => {
+    if (!/^\/(play|create|join|demo)/.test(location.pathname)) void ctx?.suspend();
+  }, 8000);
 }
 
 type Note = [freq: number, at: number, len: number, type?: OscillatorType, vol?: number, to?: number];

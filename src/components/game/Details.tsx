@@ -3,7 +3,8 @@
 import { LogOut, Square, UserMinus, Volume2, VolumeX } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { PlayerView } from '@/engine';
-import { clock, useT, type Key } from '@/i18n';
+import { clock as fmt, useT, type Key } from '@/i18n';
+import { useClock } from '@/lib/hooks';
 import { useSettings } from '@/store/settings';
 import { Group, Row, RowButton } from '../ui/controls';
 
@@ -18,16 +19,18 @@ const LEGEND: [Key, ReactNode][] = [
 ];
 
 /** Everything in the pulled-up part of the sheet: who is playing, what the map shows, and the way out. */
-export function Details({ v, now, onLeave, onEnd, onKick }: { v: PlayerView; now: number; onLeave: () => void; onEnd?: () => void; onKick?: (id: string, name: string) => void }) {
+export function Details({ v, clock, onLeave, onEnd, onKick }: { v: PlayerView; clock: () => number; onLeave: () => void; onEnd?: () => void; onKick?: (id: string, name: string) => void }) {
   const { t } = useT();
   const { sound, set } = useSettings();
   const shrink = v.boundary.nextShrinkAt;
+  const away = (p: PlayerView['players'][number], n: number) => v.mode === 'live' && n - p.lastSeenAt > 30_000;
+  const now = useClock(clock, (n) => `${shrink && Math.ceil((shrink - n) / 1000)}|${v.players.map((p) => away(p, n))}`);
   return (
     <div className="grid gap-5 pb-1">
-      {shrink !== null && v.status === 'active' && shrink < v.endsAt! && <p className="num text-center text-[0.9375rem] font-medium text-secondary">{t('shrinkIn', { t: clock(shrink - now) })}</p>}
+      {shrink !== null && v.status === 'active' && shrink < v.endsAt! && <p className="num text-center text-[0.9375rem] font-medium text-secondary">{t('shrinkIn', { t: fmt(shrink - now) })}</p>}
       <Group title={t('players')}>
         {[...v.players].sort((a, b) => a.role.localeCompare(b.role)).map((p) => {
-          const stale = v.mode === 'live' && now - p.lastSeenAt > 30_000;
+          const stale = away(p, now);
           return (
             <Row
               key={p.id}

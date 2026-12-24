@@ -2,9 +2,9 @@
 
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, FlaskConical, LocateFixed, Pause, Play, WifiOff } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { tuningFor, type GameAction, type LatLng, type PlayerPowerup } from '@/engine';
-import { clock as fmt, errorKey, useT } from '@/i18n';
+import { errorKey, useT } from '@/i18n';
 import { useClock, useLowBattery, useWakeLock } from '@/lib/hooks';
 import type { MapController } from '@/lib/map/controller';
 import { buzz, sfx } from '@/lib/sound';
@@ -14,7 +14,7 @@ import { spring } from '../ui/motion';
 import { Confirm, Sheet } from '../ui/Sheet';
 import { LabSheet } from '../demo/LabSheet';
 import { ActionSheet } from './ActionSheet';
-import { currentAlert, useCountdownTicks, useEventFeed, type IslandAlert } from './alerts';
+import { currentAlert, useEventFeed, type IslandAlert } from './alerts';
 import { Details } from './Details';
 import { GameMap, MapCredit } from './GameMap';
 import { Island } from './Island';
@@ -27,10 +27,9 @@ const SPEEDS = [1, 2, 4];
 export function GameScreen({ src }: { src: GameSource }) {
   const { t } = useT();
   const { view: v, demo } = src;
-  const now = useClock(src.clock, 200);
+  const now = useClock(src.clock, (n) => `${JSON.stringify(currentAlert(v, n, t))}|${v.me?.freeze ? Math.ceil((v.me.freeze.until - n) / 1000) : ''}`);
   const live = v.status === 'head_start' || v.status === 'active';
   useWakeLock(live);
-  useCountdownTicks(v, now);
   const passing = useEventFeed(v, t);
   const battery = useLowBattery();
   const [batterySeen, setBatterySeen] = useState(false);
@@ -63,6 +62,8 @@ export function GameScreen({ src }: { src: GameSource }) {
     const id = setTimeout(() => setError(null), 2600);
     return () => clearTimeout(id);
   }, [error]);
+
+  const onMapOffline = useCallback(() => setMapOffline(true), []);
 
   const run = async (a: GameAction) => {
     try {
@@ -103,8 +104,6 @@ export function GameScreen({ src }: { src: GameSource }) {
   const aimAlert: IslandAlert | null = aiming && { key: 'aim', tone: 'orange', title: t('aimHint', { n: flareRangeM }), urgent: true };
   const alert = error ?? aimAlert ?? (ongoing?.urgent ? ongoing : null) ?? (gpsAlert?.urgent ? gpsAlert : null) ?? passing ?? (gps?.status === 'lost' ? gpsAlert : null) ?? batteryAlert ?? ongoing ?? gpsAlert;
 
-  const m = v.mission;
-  const missionTag = m ? fmt(m.status === 'holding' ? m.startedHoldingAt! + m.holdS * 1000 - now : m.deadlineAt - now) : undefined;
   const seeker = v.me?.role === 'seeker';
   const isHost = v.me?.isHost && !demo;
   const frozen = v.me?.freeze;
@@ -112,8 +111,8 @@ export function GameScreen({ src }: { src: GameSource }) {
   return (
     <main className="fixed inset-0 h-dvh overflow-hidden overscroll-none select-none">
       <GameMap
-        v={v} rangeM={aiming ? flareRangeM : seeker ? v.config.freezeRangeM : null} goal={demo?.goal ?? null} missionTag={missionTag} bottomInset={inset}
-        onTap={tap} onReady={setCtl} onFollowChange={setFollow} onOffline={() => setMapOffline(true)}
+        v={v} rangeM={aiming ? flareRangeM : seeker ? v.config.freezeRangeM : null} goal={demo?.goal ?? null} clock={src.clock} bottomInset={inset}
+        onTap={tap} onReady={setCtl} onFollowChange={setFollow} onOffline={onMapOffline}
       />
       <AnimatePresence>
         {frozen && (
@@ -128,7 +127,7 @@ export function GameScreen({ src }: { src: GameSource }) {
 
       <h1 className="sr-only">TagMap</h1>
       <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-col items-center gap-2 px-safe pt-safe">
-        <Island v={v} now={now} alert={alert} />
+        <Island v={v} clock={src.clock} alert={alert} />
         {gps && (gps.status === 'ok' || gps.status === 'weak') && <div className="glass rounded-full px-3.5 py-1.5 text-[0.8125rem]"><GpsMeter accuracy={gps.accuracy} /></div>}
         {mapOffline && <p className="glass flex items-center gap-2 rounded-full px-4 py-1.5 text-[0.8125rem] text-secondary"><WifiOff size={14} aria-hidden />{t('mapOffline')}</p>}
       </div>
@@ -164,7 +163,7 @@ export function GameScreen({ src }: { src: GameSource }) {
           </div>
         </div>
         <ActionSheet
-          v={v} now={now} innerRef={sheet}
+          v={v} clock={src.clock} innerRef={sheet}
           onReveal={() => void run({ type: 'reveal' })}
           onFreeze={() => void run({ type: 'freeze' })}
           onCatch={() => setCatching(true)}
@@ -172,7 +171,7 @@ export function GameScreen({ src }: { src: GameSource }) {
           sprint={demo && v.me ? { on: demo.sprint, set: demo.setSprint } : undefined}
           details={
             <Details
-              v={v} now={now} onLeave={() => setAsk('leave')} onEnd={isHost ? () => setAsk('end') : undefined}
+              v={v} clock={src.clock} onLeave={() => setAsk('leave')} onEnd={isHost ? () => setAsk('end') : undefined}
               onKick={isHost ? (kick, name) => setAsk({ kick, name }) : undefined}
             />
           }

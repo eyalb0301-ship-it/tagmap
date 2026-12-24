@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { GpsFilter, type PositionFix } from '@/engine';
 
 export type GpsStatus = 'idle' | 'waiting' | 'ok' | 'weak' | 'lost' | 'denied' | 'unavailable' | 'insecure';
@@ -6,10 +6,29 @@ export type GpsStatus = 'idle' | 'waiting' | 'ok' | 'weak' | 'lost' | 'denied' |
 export type GpsLevel = 'weak' | 'good' | 'great';
 export const gpsLevel = (accuracy: number): GpsLevel => (accuracy > 35 ? 'weak' : accuracy > 12 ? 'good' : 'great');
 
+/** Runs `start` whenever the page is showing and its cleanup whenever it is not. */
+function whileVisible(start: () => () => void): () => void {
+  let end: (() => void) | null = null;
+  const on = () => {
+    if (document.visibilityState === 'visible') end ??= start();
+    else {
+      end?.();
+      end = null;
+    }
+  };
+  on();
+  document.addEventListener('visibilitychange', on);
+  return () => {
+    document.removeEventListener('visibilitychange', on);
+    end?.();
+    end = null;
+  };
+}
+
 /** No update for this long is worth checking. */
 const QUIET_MS = 25_000;
 
-/** Live location, smoothed. Runs only while `enabled`, and stops the sensor the moment it is not. */
+/** Live location, smoothed. The sensor runs only while `enabled` and the page is showing. */
 export function useGps(enabled: boolean) {
   const fix = useRef<PositionFix | null>(null);
   const [status, setStatus] = useState<GpsStatus>('idle');
@@ -23,17 +42,20 @@ export function useGps(enabled: boolean) {
     const filter = new GpsFilter();
     let last = Date.now();
     let checking = false;
+    let gone = false;
     const got = ({ coords: c }: GeolocationPosition) => {
       last = Date.now();
       // Arrival time, not device time: phone clocks and cached fixes disagree.
       const raw = { lat: c.latitude, lng: c.longitude, accuracy: c.accuracy, speed: c.speed !== null && c.speed >= 0 ? c.speed : null, at: Date.now() };
       fix.current = filter.push(raw);
-      setAccuracy(Math.round(c.accuracy));
+      // A metre more or less every second is not worth drawing the screen again.
+      const n = Math.round(c.accuracy);
+      setAccuracy((old) => (gpsLevel(old) !== gpsLevel(n) || Math.abs(old - n) > 2 ? n : old));
       setStatus(gpsLevel(c.accuracy) === 'weak' ? 'weak' : 'ok');
     };
     // A phone lying still may simply have nothing to report, so ask before calling the signal lost.
     const check = () => {
-      if (checking || document.visibilityState !== 'visible') return;
+      if (checking) return;
       checking = true;
       navigator.geolocation.getCurrentPosition(
         (p) => { checking = false; if (!gone) got(p); },
@@ -41,23 +63,53 @@ export function useGps(enabled: boolean) {
         { enableHighAccuracy: true, maximumAge: 0, timeout: 10_000 },
       );
     };
-    let gone = false;
-    const timer = setInterval(() => fix.current && Date.now() - last > QUIET_MS && check(), 5000);
-    const id = navigator.geolocation.watchPosition(
-      got,
-      (e) => {
-        if (e.code === e.PERMISSION_DENIED) setStatus('denied');
-        else if (!fix.current) setStatus('unavailable');
-      },
-      { enableHighAccuracy: true, maximumAge: 1000, timeout: 20_000 },
-    );
+    const stop = whileVisible(() => {
+      last = Date.now();
+      const timer = setInterval(() => fix.current && Date.now() - last > QUIET_MS && check(), 5000);
+      const id = navigator.geolocation.watchPosition(
+        got,
+        (e) => {
+          if (e.code === e.PERMISSION_DENIED) setStatus('denied');
+          else if (!fix.current) setStatus('unavailable');
+        },
+        { enableHighAccuracy: true, maximumAge: 1000, timeout: 20_000 },
+      );
+      return () => {
+        clearInterval(timer);
+        navigator.geolocation.clearWatch(id);
+      };
+    });
     return () => {
       gone = true;
-      clearInterval(timer);
-      navigator.geolocation.clearWatch(id);
+      stop();
     };
   }, [enabled]);
   return { fix, status, accuracy };
+}
+
+/** Longest a readiness check may keep the sensor on. */
+const CHECK_MS = 45_000;
+
+/** A reading for the lobby: runs until the signal is excellent or time is up, then switches the sensor off and keeps the answer. */
+export function useGpsCheck(enabled: boolean) {
+  const [done, setDone] = useState(false);
+  const { status, accuracy } = useGps(enabled && !done);
+  const kept = useRef<{ status: GpsStatus; accuracy: number }>({ status: 'idle', accuracy: 0 });
+  // A repeated check keeps showing the last answer until it has a new one.
+  if (status !== 'idle' && (status !== 'waiting' || kept.current.status === 'idle')) kept.current = { status, accuracy };
+  const great = status === 'ok' && gpsLevel(accuracy) === 'great';
+  useEffect(() => {
+    if (!enabled || done) return;
+    const id = setTimeout(() => setDone(true), great ? 0 : CHECK_MS);
+    return () => clearTimeout(id);
+  }, [enabled, done, great]);
+  // Coming back to the page is a fresh look: the player may have gone outside.
+  useEffect(() => {
+    const on = () => document.visibilityState === 'visible' && setDone(false);
+    document.addEventListener('visibilitychange', on);
+    return () => document.removeEventListener('visibilitychange', on);
+  }, []);
+  return enabled ? kept.current : { status, accuracy };
 }
 
 export function locateOnce(): Promise<{ lat: number; lng: number }> {
@@ -70,25 +122,22 @@ export function locateOnce(): Promise<{ lat: number; lng: number }> {
   });
 }
 
-/** Keeps the screen on. The lock is dropped whenever the page is hidden, so it is taken again on return. */
+/** Keeps the screen on during a round, and lets go of it at once when the page is hidden. */
 export function useWakeLock(enabled: boolean) {
   useEffect(() => {
     if (!enabled || !('wakeLock' in navigator)) return;
-    let lock: WakeLockSentinel | null = null;
-    let gone = false;
-    const take = async () => {
-      if (document.visibilityState !== 'visible') return;
-      const l = await navigator.wakeLock.request('screen').catch(() => null);
-      if (gone) void l?.release();
-      else lock = l;
-    };
-    void take();
-    document.addEventListener('visibilitychange', take);
-    return () => {
-      gone = true;
-      document.removeEventListener('visibilitychange', take);
-      void lock?.release();
-    };
+    return whileVisible(() => {
+      let lock: WakeLockSentinel | null = null;
+      let gone = false;
+      void navigator.wakeLock.request('screen').then((l) => {
+        if (gone) void l.release();
+        else lock = l;
+      }, () => {});
+      return () => {
+        gone = true;
+        void lock?.release();
+      };
+    });
   }, [enabled]);
 }
 
@@ -117,13 +166,23 @@ export function useLowBattery(): number | null {
   return low;
 }
 
-/** Re-renders on an interval with the game's own clock (simulated in the demo, server-aligned online). */
-export function useClock(read: () => number, everyMs = 200) {
-  const [now, setNow] = useState(read);
-  useEffect(() => {
-    const id = setInterval(() => setNow(read()), everyMs);
+/**
+ * The game's own clock (simulated in the demo, server-aligned online). It looks five times a second, but draws again only
+ * when `shows`, a summary of what this component displays, has changed. Stops while the page is hidden.
+ */
+export function useClock(read: () => number, shows: (now: number) => unknown) {
+  const [, redraw] = useReducer((n: number) => n + 1, 0);
+  const now = read();
+  const drawn = useRef<unknown>(null);
+  const look = useRef(shows);
+  drawn.current = shows(now);
+  look.current = shows;
+  useEffect(() => whileVisible(() => {
+    const tick = () => look.current(read()) !== drawn.current && redraw();
+    tick();
+    const id = setInterval(tick, 200);
     return () => clearInterval(id);
-  }, [read, everyMs]);
+  }), [read]);
   return now;
 }
 

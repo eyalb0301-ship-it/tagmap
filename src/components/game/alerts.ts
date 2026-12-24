@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GameEvent, PlayerView } from '@/engine';
 import { clock, type Key, type T } from '@/i18n';
+import { useClock } from '@/lib/hooks';
 import { cue, sfx } from '@/lib/sound';
 import { POWERUP_UI } from './powerups';
 
@@ -95,9 +96,11 @@ export function useEventFeed(v: PlayerView, t: T): IslandAlert | null {
 }
 
 /** A tick on each of the last ten seconds, and through a freeze warning. */
-export function useCountdownTicks(v: PlayerView, now: number) {
+export function useCountdownTicks(v: PlayerView, read: () => number) {
   const until = v.me?.freeze?.phase === 'warning' ? v.me.freeze.until : v.status === 'head_start' ? v.huntStartsAt : v.status === 'active' ? v.endsAt : null;
-  const s = until ? Math.ceil((until - now) / 1000) : -1;
+  const left = (now: number) => (until ? Math.ceil((until - now) / 1000) : -1);
+  // Only the last seconds make a sound, so only they need another look.
+  const s = left(useClock(read, (n) => Math.min(11, left(n))));
   useEffect(() => {
     if (s > 0 && s <= 10) sfx('tick');
   }, [s]);
