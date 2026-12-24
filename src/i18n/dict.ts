@@ -146,6 +146,20 @@ export const dict = {
   leave: ['יציאה מהמשחק', 'Leave game'],
   leaveConfirm: ['לצאת מהמשחק? שיתוף המיקום ייפסק מיד.', 'Leave the game? Location sharing stops at once.'],
 
+  // location permission
+  locTitle: ['אישור מיקום', 'Allow location'],
+  locBody: ['המשחק מתנהל על מפה חיה, ולכן צריך את המיקום שלכם. לחצו על הכפתור, ובשאלה שתופיע בחרו "אפשר".', 'The game runs on a live map, so it needs your location. Tap the button, then choose Allow.'],
+  locAllow: ['אישור מיקום', 'Allow location'],
+  locBusy: ['בודקים את המיקום…', 'Checking your location…'],
+  locLater: ['לא עכשיו', 'Not now'],
+  locBlockedTitle: ['המיקום חסום בטלפון', 'Location is blocked'],
+  locBlockedBody: ['נסו שוב. אם השאלה לא מופיעה, פותחים את החסימה פעם אחת:', 'Try again. If no question appears, unblock it once:'],
+  locStepsIosChrome: ['הגדרות הטלפון ← פרטיות ואבטחה ← שירותי מיקום ← Chrome ← "בעת השימוש ביישום".', 'Phone Settings → Privacy & Security → Location Services → Chrome → While Using the App.'],
+  locStepsIos: ['הגדרות הטלפון ← פרטיות ואבטחה ← שירותי מיקום ← אתרי Safari ← "בעת השימוש ביישום".', 'Phone Settings → Privacy & Security → Location Services → Safari Websites → While Using the App.'],
+  locStepsAndroid: ['הקישו על הסמל שליד כתובת האתר ← הרשאות ← מיקום ← אישור.', 'Tap the icon next to the site address → Permissions → Location → Allow.'],
+  locStepsOther: ['לחצו על הסמל שליד כתובת האתר ואשרו מיקום.', 'Click the icon next to the site address and allow location.'],
+  locRetry: ['נסו שוב', 'Try again'],
+
   // gps status
   gps_waiting: ['מחפש אות GPS…', 'Looking for a GPS signal…'],
   gps_weak: ['אות GPS חלש, דיוק של כ-{n} מ׳', 'Weak GPS, accurate to about {n} m'],

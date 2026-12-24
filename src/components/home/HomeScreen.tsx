@@ -9,10 +9,10 @@ import { useSession } from '@/store/session';
 import { useSettings } from '@/store/settings';
 import { ButtonLink } from '../ui/Button';
 import { Segmented } from '../ui/controls';
+import { LocationPrompt } from '../ui/LocationPrompt';
 import { press, spring } from '../ui/motion';
 import { InstallCard } from './InstallCard';
 
-/** Set by scripts/preview.mjs, for a copy with no database behind it. */
 /** Set by scripts/vercel-build.mjs to a short reason when there is no working database, so no games. */
 const NO_DATABASE = process.env.NEXT_PUBLIC_NO_DATABASE;
 
@@ -74,6 +74,7 @@ export function HomeScreen() {
         </nav>
         <InstallCard />
       </div>
+      {!NO_DATABASE && <LocationPrompt />}
     </main>
   );
 }

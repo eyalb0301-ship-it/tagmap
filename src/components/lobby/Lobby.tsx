@@ -1,6 +1,6 @@
 'use client';
 
-import { Copy, Crown, Map as MapIcon, QrCode, Satellite, Share2, Shuffle, SunMedium, Trash2, UserMinus } from 'lucide-react';
+import { Copy, Crown, Map as MapIcon, MapPin, QrCode, Satellite, Share2, Shuffle, SunMedium, Trash2, UserMinus } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useRef, useState } from 'react';
 import { LIMITS, PRESETS, suggestedSeekers, type GameAction, type GameConfig, type PresetId, type Role } from '@/engine';
@@ -12,6 +12,7 @@ import { toast } from '@/store/toasts';
 import type { GameSource } from '../game/types';
 import { Button } from '../ui/Button';
 import { Group, Row, RowButton, RowDuration, RowSlider, RowSwitch, Segmented } from '../ui/controls';
+import { LocationPrompt, openLocationPrompt, useLocationAccess } from '../ui/LocationPrompt';
 import { Screen } from '../ui/Screen';
 import { Confirm, Sheet } from '../ui/Sheet';
 import { AreaEditor, AreaPreview } from './AreaMap';
@@ -122,7 +123,7 @@ export function Lobby({ src }: { src: GameSource }) {
 
       <GpsCard />
 
-      <div className="sticky bottom-0 z-10 -mx-4 mt-auto grid gap-2 bg-linear-to-t from-canvas from-65% to-transparent px-4 pt-8 pb-safe">
+      <div className="grid gap-3">
         {!ready && <p className="text-center text-[0.875rem] text-secondary">{t('needTeams')}</p>}
         {host ? (
           <Button
@@ -146,6 +147,7 @@ export function Lobby({ src }: { src: GameSource }) {
           <Button className="w-full" onClick={() => void navigator.clipboard?.writeText(link).then(() => toast(t('copied'), 'good'))}><Copy size={18} aria-hidden /><span dir="ltr" className="truncate text-[0.875rem]">{link}</span></Button>
         </div>
       </Sheet>
+      <LocationPrompt insist />
       <Confirm open={leaving} onClose={() => setLeaving(false)} title={t('leave')} body={t('leaveConfirm')} action={t('leave')} onConfirm={src.leave} />
       <Confirm open={!!kick} onClose={() => setKick(null)} title={t('kick', { name: kick?.nickname ?? '' })} action={t('kick', { name: kick?.nickname ?? '' })} onConfirm={() => kick && void run({ type: 'kick', userId: kick.id })} />
     </Screen>
@@ -207,7 +209,9 @@ function Presets({ config, apply }: { config: GameConfig; apply: (p: Partial<Gam
 function GpsCard() {
   const { t } = useT();
   const [test, setTest] = useState(false);
-  const { status, accuracy } = useGps(test);
+  const access = useLocationAccess((s) => s.access);
+  // Once allowed, the check runs by itself.
+  const { status, accuracy } = useGps(test || access === 'granted');
   const text = status === 'idle' ? null : status === 'ok' ? t('gpsReady', { n: accuracy }) : t(`gps_${status}`, { n: accuracy });
   return (
     <section className="card grid gap-3 p-4">
@@ -216,6 +220,7 @@ function GpsCard() {
       {text
         ? <p role="status" className={`flex items-center gap-2 font-medium ${status === 'ok' ? 'text-success' : 'text-warning'}`}><Satellite size={18} aria-hidden />{text}</p>
         : <Button size="sm" onClick={() => setTest(true)}><Satellite size={18} aria-hidden />{t('gpsCheck')}</Button>}
+      {status === 'denied' && <Button size="sm" onClick={openLocationPrompt}><MapPin size={18} aria-hidden />{t('locAllow')}</Button>}
     </section>
   );
 }

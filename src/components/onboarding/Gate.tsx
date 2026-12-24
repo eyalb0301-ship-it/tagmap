@@ -9,13 +9,19 @@ import { api, ApiFailure } from '@/lib/api';
 import { isAgeBlocked, onSessionReady, useSession } from '@/store/session';
 import { toast } from '@/store/toasts';
 import { Button, ButtonLink } from '../ui/Button';
+import { LocationPrompt } from '../ui/LocationPrompt';
 import { Screen } from '../ui/Screen';
 import { Skeleton } from '../ui/controls';
 
 type Step = 'nick' | 'age' | 'safety';
 
 /** Nickname → age → safety, skipping what is already settled. Safety is asked before every match, on purpose. */
-export function Gate({ back, onReady }: { back: string | (() => void); onReady: () => Promise<void> }) {
+export function Gate(p: { back: string | (() => void); onReady: () => Promise<void> }) {
+  // Invite links land here, not on the home screen. One instance, so it stays put between steps.
+  return <><Steps {...p} /><LocationPrompt /></>;
+}
+
+function Steps({ back, onReady }: { back: string | (() => void); onReady: () => Promise<void> }) {
   const { t } = useT();
   const session = useSession();
   const [step, setStep] = useState<Step | null>(null);
